@@ -4,6 +4,7 @@ import '../../data/models/models.dart';
 import '../../data/providers.dart';
 import '../../domain/reminders.dart';
 import '../../domain/stats/habit_stats.dart';
+import '../../domain/workout/workout_rules.dart';
 import '../../services/notification_service.dart';
 
 /// 按设置与数据变化重新安排通知：每日提醒 + 周期项到期提醒。
@@ -17,12 +18,14 @@ class ReminderScheduler {
     required List<Habit> habits,
     required List<DailyRecord> records,
     required String today,
+    WorkoutParticipation? workout,
   }) async {
     if (settings.reminderEnabled) {
       final pending = pendingReminderHabits(
         habits: habits,
         records: records,
         today: today,
+        workout: workout,
       );
       final body = pending.isEmpty
           ? '今天可以慢一点，按自己的节奏来'

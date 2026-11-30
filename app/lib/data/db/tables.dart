@@ -113,3 +113,215 @@ class AppSettings extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+/// 健身模块绑定：一个用户最多绑定一个打卡项。
+@DataClassName('WorkoutBindingRow')
+class WorkoutBindings extends Table {
+  @override
+  String get tableName => 'workout_bindings';
+
+  TextColumn get habitId => text().references(Habits, #id)();
+
+  /// 启用日期，早于该日期的记录沿用原打卡规则。
+  TextColumn get enabledAt => text()();
+
+  @override
+  Set<Column> get primaryKey => {habitId};
+}
+
+/// 训练安排版本：自由记录或按星期，按生效日期解释历史。
+@DataClassName('WorkoutScheduleRow')
+class WorkoutSchedules extends Table {
+  @override
+  String get tableName => 'workout_schedules';
+
+  IntColumn get id => integer().autoIncrement()();
+
+  TextColumn get habitId => text().references(Habits, #id)();
+
+  /// `free` / `weekdays`。
+  TextColumn get mode => text()();
+
+  /// 周一位 1、周二 2 …… 周日 64。
+  IntColumn get weekdays => integer().withDefault(const Constant(0))();
+
+  TextColumn get effectiveFrom => text()();
+
+  TextColumn get createdAt => text()();
+}
+
+/// 临时休息日：计划训练日调整为休息，不生成训练完成。
+@DataClassName('WorkoutRestDayRow')
+class WorkoutRestDays extends Table {
+  @override
+  String get tableName => 'workout_rest_days';
+
+  TextColumn get habitId => text().references(Habits, #id)();
+
+  TextColumn get date => text()();
+
+  TextColumn get note => text().nullable()();
+
+  TextColumn get createdAt => text()();
+
+  @override
+  Set<Column> get primaryKey => {habitId, date};
+}
+
+/// 一次训练场次（草稿或已完成）。
+@DataClassName('WorkoutSessionRow')
+class WorkoutSessions extends Table {
+  @override
+  String get tableName => 'workout_sessions';
+
+  TextColumn get id => text()();
+
+  TextColumn get habitId => text().references(Habits, #id)();
+
+  /// 训练日期 `YYYY-MM-DD`，跨午夜归开始日。
+  TextColumn get date => text()();
+
+  TextColumn get name => text()();
+
+  /// `quick` / `detail` / `legacy`。
+  TextColumn get mode => text()();
+
+  /// `draft` / `done`。
+  TextColumn get status => text()();
+
+  TextColumn get startedAt => text().nullable()();
+
+  TextColumn get endedAt => text().nullable()();
+
+  IntColumn get durationSeconds => integer().nullable()();
+
+  /// `timer` / `manual`。
+  TextColumn get durationSource => text().nullable()();
+
+  TextColumn get note => text().nullable()();
+
+  TextColumn get createdAt => text()();
+
+  TextColumn get updatedAt => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 场次内的动作。
+@DataClassName('WorkoutExerciseRow')
+class WorkoutExercises extends Table {
+  @override
+  String get tableName => 'workout_exercises';
+
+  TextColumn get id => text()();
+
+  TextColumn get sessionId =>
+      text().references(WorkoutSessions, #id, onDelete: KeyAction.cascade)();
+
+  TextColumn get name => text()();
+
+  /// `weight` / `reps` / `time` / `cardio`。
+  TextColumn get mode => text()();
+
+  /// 重量单位，如 `kg`。
+  TextColumn get unit => text().nullable()();
+
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 动作下的每一组。
+@DataClassName('WorkoutSetRow')
+class WorkoutSets extends Table {
+  @override
+  String get tableName => 'workout_sets';
+
+  TextColumn get id => text()();
+
+  TextColumn get exerciseId =>
+      text().references(WorkoutExercises, #id, onDelete: KeyAction.cascade)();
+
+  RealColumn get weight => real().nullable()();
+
+  IntColumn get reps => integer().nullable()();
+
+  IntColumn get durationSeconds => integer().nullable()();
+
+  IntColumn get distanceMeters => integer().nullable()();
+
+  IntColumn get completed => integer().withDefault(const Constant(0))();
+
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 训练模板。
+@DataClassName('WorkoutTemplateRow')
+class WorkoutTemplates extends Table {
+  @override
+  String get tableName => 'workout_templates';
+
+  TextColumn get id => text()();
+
+  TextColumn get name => text()();
+
+  TextColumn get createdAt => text()();
+
+  TextColumn get updatedAt => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 模板内的动作。
+@DataClassName('WorkoutTemplateExerciseRow')
+class WorkoutTemplateExercises extends Table {
+  @override
+  String get tableName => 'workout_template_exercises';
+
+  TextColumn get id => text()();
+
+  TextColumn get templateId =>
+      text().references(WorkoutTemplates, #id, onDelete: KeyAction.cascade)();
+
+  TextColumn get name => text()();
+
+  TextColumn get mode => text()();
+
+  TextColumn get unit => text().nullable()();
+
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// 模板内每个动作的拟定组。
+@DataClassName('WorkoutTemplateSetRow')
+class WorkoutTemplateSets extends Table {
+  @override
+  String get tableName => 'workout_template_sets';
+
+  TextColumn get id => text()();
+
+  TextColumn get templateExerciseId => text()
+      .references(WorkoutTemplateExercises, #id, onDelete: KeyAction.cascade)();
+
+  RealColumn get weight => real().nullable()();
+
+  IntColumn get reps => integer().nullable()();
+
+  IntColumn get durationSeconds => integer().nullable()();
+
+  IntColumn get distanceMeters => integer().nullable()();
+
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}

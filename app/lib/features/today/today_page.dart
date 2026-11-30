@@ -14,6 +14,7 @@ import '../../domain/stats/habit_stats.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/toast.dart';
 import '../profile/settings_controller.dart';
+import '../workout/workout_providers.dart';
 import 'today_providers.dart';
 
 /// 今日页：日期问候、早睡倒计时与打卡项网格。
@@ -54,6 +55,8 @@ class TodayPage extends ConsumerWidget {
                               );
                         final records = ref.watch(allRecordsProvider).valueOrNull ??
                             const <DailyRecord>[];
+                        final workout =
+                            ref.watch(workoutParticipationProvider);
                         final pending = settings != null &&
                                 settings.reminderEnabled &&
                                 _reminderReached(settings.reminderTime) &&
@@ -62,6 +65,7 @@ class TodayPage extends ConsumerWidget {
                                 habits: visible,
                                 records: records,
                                 today: date,
+                                workout: workout,
                               )
                             : const <Habit>[];
 
@@ -407,6 +411,15 @@ class _HabitCard extends ConsumerWidget {
       final slipped = record?.status == RecordStatus.slip;
       return Text(
         slipped ? '今天重新开始' : '已坚持 ${stats.currentStreak} 天',
+        style: theme.textTheme.bodySmall,
+      );
+    }
+
+    if (habit.type == HabitType.active &&
+        ref.watch(workoutBindingOfProvider(habit.id)) != null) {
+      final days = ref.watch(weekTrainingDaysProvider(habit.id));
+      return Text(
+        stats.doneToday ? '今日已完成 · 本周训练 $days 天' : '本周训练 $days 天',
         style: theme.textTheme.bodySmall,
       );
     }

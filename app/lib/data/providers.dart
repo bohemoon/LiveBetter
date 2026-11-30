@@ -10,6 +10,7 @@ import 'repositories/habit_repository.dart';
 import 'repositories/maintenance_repository.dart';
 import 'repositories/record_repository.dart';
 import 'repositories/settings_repository.dart';
+import 'repositories/workout_repository.dart';
 
 /// 仓库由平台入口（`bootstrap_io`）注入实例。
 final habitRepositoryProvider = Provider<HabitRepository>(
@@ -26,6 +27,11 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
 
 final maintenanceRepositoryProvider = Provider<MaintenanceRepository>(
   (ref) => throw UnimplementedError('maintenanceRepositoryProvider 必须在启动时覆盖'),
+);
+
+/// 健身记录：训练场次、模板、安排与模块绑定。
+final workoutRepositoryProvider = Provider<WorkoutRepository>(
+  (ref) => throw UnimplementedError('workoutRepositoryProvider 必须在启动时覆盖'),
 );
 
 final notificationServiceProvider = Provider<NotificationService>(

@@ -14,6 +14,7 @@ import '../../shared/widgets/switch_row.dart';
 import '../../shared/widgets/toast.dart';
 import '../notifications/reminder_scheduler.dart';
 import '../today/today_providers.dart';
+import '../workout/workout_providers.dart';
 import 'profile_common.dart';
 import 'settings_controller.dart';
 
@@ -458,6 +459,7 @@ class _NotificationGuideSheetState
           habits: habits,
           records: records,
           today: todayYmd(),
+          workout: ref.read(workoutParticipationProvider),
         );
     if (mounted) Toast.show(context, '已重新安排提醒');
   }

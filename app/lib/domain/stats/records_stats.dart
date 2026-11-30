@@ -1,5 +1,6 @@
 import '../../core/date_utils.dart';
 import '../../data/models/models.dart';
+import '../workout/workout_rules.dart';
 
 /// 记录页统计算法（纯函数）：按自然日聚合启用中的打卡项。
 ///
@@ -123,6 +124,7 @@ WeekStability computeWeekStability({
   required List<DailyRecord> records,
   required String today,
   int length = 7,
+  WorkoutParticipation? workout,
 }) {
   final tracked = trackedHabits(habits);
   final index = _indexRecords(records);
@@ -133,7 +135,7 @@ WeekStability computeWeekStability({
   final days = <DayProgress>[];
   for (var offset = length - 1; offset >= 0; offset--) {
     final date = formatYmd(todayDate.subtract(Duration(days: offset)));
-    final progress = _dayProgress(tracked, index, date);
+    final progress = _dayProgress(tracked, index, date, workout);
     days.add(progress);
     done += progress.met;
     total += progress.total;
@@ -148,6 +150,7 @@ MonthSummary computeMonthSummary({
   required String today,
   required int year,
   required int month,
+  WorkoutParticipation? workout,
 }) {
   final tracked = trackedHabits(habits);
   final index = _indexRecords(records);
@@ -161,7 +164,7 @@ MonthSummary computeMonthSummary({
   for (var day = 1; day <= daysInMonth; day++) {
     final date = formatYmd(DateTime(year, month, day));
     if (date.compareTo(today) > 0) break;
-    final progress = _dayProgress(tracked, index, date);
+    final progress = _dayProgress(tracked, index, date, workout);
     days.add(progress);
     done += progress.met;
     total += progress.total;
@@ -186,11 +189,17 @@ DayProgress _dayProgress(
   List<Habit> tracked,
   Map<String, Map<String, DailyRecord>> index,
   String date,
+  WorkoutParticipation? workout,
 ) {
   var met = 0;
   var total = 0;
   for (final habit in tracked) {
     if (date.compareTo(habit.createdAt) < 0) continue;
+    if (workout != null &&
+        workout.habitId == habit.id &&
+        !workout.participatesOn(date)) {
+      continue;
+    }
     total++;
     if (isHabitMet(habit, index[habit.id]?[date])) met++;
   }

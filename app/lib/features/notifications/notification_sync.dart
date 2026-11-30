@@ -5,6 +5,7 @@ import '../../core/providers.dart';
 import '../../data/models/models.dart';
 import '../profile/settings_controller.dart';
 import '../today/today_providers.dart';
+import '../workout/workout_providers.dart';
 import 'reminder_scheduler.dart';
 
 /// 监听设置与数据变化，按签名去重后重新安排通知。
@@ -24,6 +25,7 @@ class _NotificationSyncState extends ConsumerState<NotificationSync> {
     final habits = ref.watch(habitsProvider).valueOrNull;
     final records = ref.watch(allRecordsProvider).valueOrNull;
     final today = ref.watch(todayDateProvider);
+    final workout = ref.watch(workoutParticipationProvider);
     if (settings == null || habits == null || records == null) {
       return const SizedBox.shrink();
     }
@@ -46,6 +48,9 @@ class _NotificationSyncState extends ConsumerState<NotificationSync> {
       settings.strictMode,
       habitsSignature,
       recordsSignature,
+      workout == null
+          ? 'no-workout'
+          : '${workout.enabledAt}:${workout.versions.map((v) => '${v.effectiveFrom}/${v.mode.value}/${v.weekdays.join('')}').join(',')}:${workout.restDates.join(',')}',
     ].join('|');
 
     if (signature != _lastSignature) {
@@ -57,6 +62,7 @@ class _NotificationSyncState extends ConsumerState<NotificationSync> {
               habits: habits,
               records: records,
               today: today,
+              workout: workout,
             );
       });
     }

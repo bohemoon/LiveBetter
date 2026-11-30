@@ -11,6 +11,11 @@ import '../features/records/records_page.dart';
 import '../features/today/habit_detail_page.dart';
 import '../features/today/habit_history_page.dart';
 import '../features/today/today_page.dart';
+import '../features/workout/workout_editor_page.dart';
+import '../features/workout/workout_history_page.dart';
+import '../features/workout/workout_home_page.dart';
+import '../features/workout/workout_schedule_page.dart';
+import '../features/workout/workout_templates_page.dart';
 
 /// 三 Tab 外壳 + 详情页路由。
 final GoRouter appRouter = GoRouter(
@@ -40,6 +45,60 @@ final GoRouter appRouter = GoRouter(
                           habitId: state.pathParameters['id']!,
                         );
                       },
+                    ),
+                    GoRoute(
+                      path: 'workout',
+                      builder: (context, state) {
+                        return WorkoutHomePage(
+                          habitId: state.pathParameters['id']!,
+                        );
+                      },
+                      routes: [
+                        GoRoute(
+                          path: 'edit',
+                          builder: (context, state) {
+                            return WorkoutEditorPage(
+                              habitId: state.pathParameters['id']!,
+                              sessionId: state.uri.queryParameters['session'],
+                            );
+                          },
+                        ),
+                        GoRoute(
+                          path: 'history',
+                          builder: (context, state) {
+                            return WorkoutHistoryPage(
+                              habitId: state.pathParameters['id']!,
+                            );
+                          },
+                        ),
+                        GoRoute(
+                          path: 'templates',
+                          builder: (context, state) {
+                            return WorkoutTemplatesPage(
+                              habitId: state.pathParameters['id']!,
+                            );
+                          },
+                          routes: [
+                            GoRoute(
+                              path: 'edit',
+                              builder: (context, state) {
+                                return WorkoutEditorPage(
+                                  habitId: state.pathParameters['id']!,
+                                  newTemplate: true,
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                        GoRoute(
+                          path: 'schedule',
+                          builder: (context, state) {
+                            return WorkoutSchedulePage(
+                              habitId: state.pathParameters['id']!,
+                            );
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),

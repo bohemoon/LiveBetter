@@ -6,6 +6,7 @@ import 'data/repositories/local/local_habit_repository.dart';
 import 'data/repositories/local/local_maintenance_repository.dart';
 import 'data/repositories/local/local_record_repository.dart';
 import 'data/repositories/local/local_settings_repository.dart';
+import 'data/repositories/local/local_workout_repository.dart';
 import 'services/local/local_auth_service.dart';
 import 'services/local/local_background_image_service.dart';
 import 'services/local/local_backup_file_service.dart';
@@ -30,6 +31,9 @@ Future<List<Override>> platformOverrides() async {
     ),
     maintenanceRepositoryProvider.overrideWithValue(
       LocalMaintenanceRepository(database),
+    ),
+    workoutRepositoryProvider.overrideWithValue(
+      LocalWorkoutRepository(database),
     ),
     notificationServiceProvider.overrideWithValue(notifications),
     authServiceProvider.overrideWithValue(LocalAuthService()),

@@ -12,7 +12,20 @@ import 'tables.dart';
 part 'database.g.dart';
 
 @DriftDatabase(
-  tables: [Habits, DailyRecords, AppSettings],
+  tables: [
+    Habits,
+    DailyRecords,
+    AppSettings,
+    WorkoutBindings,
+    WorkoutSchedules,
+    WorkoutRestDays,
+    WorkoutSessions,
+    WorkoutExercises,
+    WorkoutSets,
+    WorkoutTemplates,
+    WorkoutTemplateExercises,
+    WorkoutTemplateSets,
+  ],
   daos: [HabitDao, RecordDao, SettingsDao],
 )
 class AppDatabase extends _$AppDatabase {
@@ -22,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(openAppConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration {
@@ -32,12 +45,23 @@ class AppDatabase extends _$AppDatabase {
         await seedDefaults();
       },
       onUpgrade: (m, from, to) async {
-        if (from < 2) {
+        if (from < 3) {
           await _backupBeforeMigration(from);
-          await m.addColumn(
-            appSettings,
-            appSettings.periodicReminderEnabled,
-          );
+          if (from < 2) {
+            await m.addColumn(
+              appSettings,
+              appSettings.periodicReminderEnabled,
+            );
+          }
+          await m.createTable(workoutBindings);
+          await m.createTable(workoutSchedules);
+          await m.createTable(workoutRestDays);
+          await m.createTable(workoutSessions);
+          await m.createTable(workoutExercises);
+          await m.createTable(workoutSets);
+          await m.createTable(workoutTemplates);
+          await m.createTable(workoutTemplateExercises);
+          await m.createTable(workoutTemplateSets);
         }
       },
       beforeOpen: (details) async {

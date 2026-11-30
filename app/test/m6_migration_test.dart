@@ -128,10 +128,10 @@ void main() {
         .customSelect('PRAGMA user_version')
         .map((row) => row.read<int>('user_version'))
         .getSingle();
-    expect(version, 2);
+    expect(version, 3);
   });
 
-  test('全新安装直接建立 v2 结构并写入默认数据', () async {
+  test('全新安装直接建立 v3 结构并写入默认数据', () async {
     final db = AppDatabase(NativeDatabase(dbFile));
     addTearDown(db.close);
 

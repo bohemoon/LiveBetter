@@ -124,7 +124,7 @@ void main() {
       expect(
         () => decodeBackup(jsonEncode({
           'format': 'livebetter',
-          'version': 2,
+          'version': 99,
           'habits': [],
         })),
         throwsA(isA<BackupException>()),

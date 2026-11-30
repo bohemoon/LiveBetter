@@ -4,6 +4,7 @@ import '../../core/providers.dart';
 import '../../data/models/models.dart';
 import '../../domain/stats/records_stats.dart';
 import '../today/today_providers.dart';
+import '../workout/workout_providers.dart';
 
 /// 记录页当前浏览的月份，统一为当月 1 日。
 final recordsMonthProvider = StateProvider<DateTime>((ref) {
@@ -19,6 +20,7 @@ final weekStabilityProvider = Provider<WeekStability>((ref) {
     habits: habits,
     records: records,
     today: ref.watch(todayDateProvider),
+    workout: ref.watch(workoutParticipationProvider),
   );
 });
 
@@ -33,5 +35,6 @@ final monthSummaryProvider = Provider<MonthSummary>((ref) {
     today: ref.watch(todayDateProvider),
     year: month.year,
     month: month.month,
+    workout: ref.watch(workoutParticipationProvider),
   );
 });
