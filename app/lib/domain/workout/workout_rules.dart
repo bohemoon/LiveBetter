@@ -1,5 +1,27 @@
 import '../../core/date_utils.dart';
 import '../../data/db/database.dart';
+import '../../data/models/models.dart';
+
+bool canBindWorkout(Habit habit) =>
+    habit.type == HabitType.active &&
+    !habit.isRequired &&
+    habit.targetTime == null;
+
+typedef WorkoutExerciseKey = ({
+  String name,
+  WorkoutExerciseMode mode,
+  String? unit,
+});
+
+WorkoutExerciseKey workoutExerciseKey(
+  String name,
+  WorkoutExerciseMode mode,
+  String? unit,
+) => (
+  name: name.trim(),
+  mode: mode,
+  unit: mode == WorkoutExerciseMode.weight ? (unit ?? 'kg') : unit,
+);
 
 /// 单个打卡项的训练安排参与规则。
 ///
@@ -42,9 +64,10 @@ class WorkoutParticipation {
 
   /// 指定日期是否把健身项计入全局每日完成率。
   bool participatesOn(String date) {
-    if (date.compareTo(enabledAt) < 0) return false;
-    if (restDates.contains(date)) return false;
+    if (date.compareTo(enabledAt) < 0) return true;
     final version = versionFor(date);
+    if (version?.mode == WorkoutScheduleMode.standard) return true;
+    if (restDates.contains(date)) return false;
     if (version == null) return false;
     return version.mode == WorkoutScheduleMode.weekdays &&
         version.weekdays.contains(_weekdayOf(date));
@@ -52,6 +75,7 @@ class WorkoutParticipation {
 }
 
 enum WorkoutScheduleMode {
+  standard('standard', '普通打卡'),
   free('free', '自由记录'),
   weekdays('weekdays', '按星期安排');
 
@@ -179,9 +203,7 @@ String formatWorkoutDuration(int seconds) {
 }
 
 String _trimDouble(double value) {
-  return value == value.roundToDouble()
-      ? value.toStringAsFixed(0)
-      : value.toStringAsFixed(1);
+  return value.toString().replaceFirst(RegExp(r'\.0$'), '');
 }
 
 /// 本周（周一起算）实际训练天数。
@@ -192,7 +214,8 @@ int trainingDaysInWeek(List<WorkoutSessionRow> sessions, String today) {
   final dates = <String>{};
   for (final session in sessions) {
     if (session.status != 'done') continue;
-    if (session.date.compareTo(start) >= 0 && session.date.compareTo(today) <= 0) {
+    if (session.date.compareTo(start) >= 0 &&
+        session.date.compareTo(today) <= 0) {
       dates.add(session.date);
     }
   }
@@ -208,17 +231,60 @@ int? completedSetCountOf(
   if (exercises.isEmpty) return null;
   final exerciseIds = exercises.map((item) => item.id).toSet();
   return sets
-      .where((set) => exerciseIds.contains(set.exerciseId) && set.completed != 0)
+      .where(
+        (set) => exerciseIds.contains(set.exerciseId) && set.completed != 0,
+      )
       .length;
 }
 
 /// 计划训练日状态：用于首页与周回顾的中性文案。
 enum WorkoutPlanState { training, rest, none }
 
+/// 本周截至今天的原计划、实际训练与临时休息分别统计。
+String workoutWeekReview(
+  WorkoutParticipation participation,
+  List<WorkoutSessionRow> sessions,
+  String today,
+) {
+  final end = DateTime.parse(today);
+  final monday = end.subtract(Duration(days: end.weekday - 1));
+  final trained = sessions
+      .where((s) => s.status == 'done')
+      .map((s) => s.date)
+      .toSet();
+  var planned = 0;
+  var completed = 0;
+  var adjusted = 0;
+  for (
+    var day = monday;
+    !day.isAfter(end);
+    day = day.add(const Duration(days: 1))
+  ) {
+    final date = formatYmd(day);
+    if (date.compareTo(participation.enabledAt) < 0) continue;
+    final version = participation.versionFor(date);
+    if (version?.mode != WorkoutScheduleMode.weekdays ||
+        !version!.weekdays.contains(day.weekday)) {
+      continue;
+    }
+    planned++;
+    if (participation.restDates.contains(date)) {
+      adjusted++;
+    } else if (trained.contains(date)) {
+      completed++;
+    }
+  }
+  return '本周截至今天原计划 $planned 天，完成 $completed 天，临时休息 $adjusted 天';
+}
+
 WorkoutPlanState planStateOn(WorkoutParticipation? participation, String date) {
   if (participation == null) return WorkoutPlanState.none;
-  if (participation.restDates.contains(date)) return WorkoutPlanState.rest;
+  if (date.compareTo(participation.enabledAt) < 0) return WorkoutPlanState.none;
   final version = participation.versionFor(date);
+  if (version?.mode == WorkoutScheduleMode.standard) {
+    return WorkoutPlanState.none;
+  }
+  if (participation.restDates.contains(date)) return WorkoutPlanState.rest;
   if (version == null || version.mode != WorkoutScheduleMode.weekdays) {
     return WorkoutPlanState.none;
   }

@@ -39,10 +39,18 @@ class WorkoutHomePage extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          if (binding == null)
+          if (binding == null && !canBindWorkout(habit))
+            const Text('请选择“运动”“薄肌打造”等可选主动项目。早睡等时间目标不能绑定健身记录。')
+          else if (binding == null)
             _BindIntro(habitId: habitId, habitName: habit.name)
           else
             _WorkoutDashboard(habitId: habitId),
+          if (binding == null && canBindWorkout(habit))
+            TextButton(
+              onPressed: () =>
+                  context.push('/today/habit/$habitId/workout/history'),
+              child: const Text('查看保留的训练历史'),
+            ),
         ],
       ),
     );
@@ -103,10 +111,12 @@ class _BindIntro extends ConsumerWidget {
   }
 
   Future<void> _bind(BuildContext context, WidgetRef ref) async {
-    await ref
-        .read(workoutRepositoryProvider)
-        .bindHabit(habitId, todayYmd());
-    if (context.mounted) Toast.show(context, '健身记录已启用');
+    try {
+      await ref.read(workoutRepositoryProvider).bindHabit(habitId, todayYmd());
+      if (context.mounted) Toast.show(context, '健身记录已启用');
+    } catch (_) {
+      if (context.mounted) Toast.show(context, '无法绑定，请选择可选的主动打卡项');
+    }
   }
 }
 
@@ -119,7 +129,8 @@ class _WorkoutDashboard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final date = ref.watch(todayDateProvider);
-    final sessions = ref.watch(workoutSessionsProvider(habitId)).valueOrNull ??
+    final sessions =
+        ref.watch(workoutSessionsProvider(habitId)).valueOrNull ??
         const <WorkoutSessionRow>[];
     final today = ref.watch(todayWorkoutSessionsProvider(habitId));
     final weekDays = ref.watch(weekTrainingDaysProvider(habitId));
@@ -138,8 +149,10 @@ class _WorkoutDashboard extends ConsumerWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text('本周训练 $weekDays 天',
-                        style: theme.textTheme.titleMedium),
+                    child: Text(
+                      '本周训练 $weekDays 天',
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
                   Text(
                     restToday
@@ -160,6 +173,13 @@ class _WorkoutDashboard extends ConsumerWidget {
                     : '今天 ${doneToday.length} 次，${_detailText(doneToday)}',
                 style: theme.textTheme.bodySmall,
               ),
+              if (participation != null && !participation.isFreeMode) ...[
+                const SizedBox(height: 6),
+                Text(
+                  workoutWeekReview(participation, sessions, date),
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
               if (participation != null && participation.isFreeMode) ...[
                 const SizedBox(height: 6),
                 Text(
@@ -182,7 +202,7 @@ class _WorkoutDashboard extends ConsumerWidget {
           icon: const Icon(Icons.check, size: 18),
           label: const Text('今天练过了'),
         ),
-        if (planState == WorkoutPlanState.training) ...[
+        if (planState == WorkoutPlanState.training || restToday) ...[
           const SizedBox(height: 8),
           TextButton(
             onPressed: () => _toggleRest(context, ref, restToday),
@@ -213,7 +233,8 @@ class _WorkoutDashboard extends ConsumerWidget {
                 leading: const Icon(Icons.history, size: 20),
                 title: const Text('历史记录'),
                 trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () => context.push('/today/habit/$habitId/workout/history'),
+                onTap: () =>
+                    context.push('/today/habit/$habitId/workout/history'),
               ),
               const Divider(height: 12),
               ListTile(
@@ -221,7 +242,8 @@ class _WorkoutDashboard extends ConsumerWidget {
                 leading: const Icon(Icons.list_alt_outlined, size: 20),
                 title: const Text('训练模板'),
                 trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () => context.push('/today/habit/$habitId/workout/templates'),
+                onTap: () =>
+                    context.push('/today/habit/$habitId/workout/templates'),
               ),
               const Divider(height: 12),
               ListTile(
@@ -232,10 +254,36 @@ class _WorkoutDashboard extends ConsumerWidget {
                   participation?.isFreeMode == true ? '自由记录' : '按星期安排',
                 ),
                 trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () => context.push('/today/habit/$habitId/workout/schedule'),
+                onTap: () =>
+                    context.push('/today/habit/$habitId/workout/schedule'),
               ),
             ],
           ),
+        ),
+        TextButton(
+          onPressed: () async {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('停用详细训练记录？'),
+                content: const Text('今天起恢复普通打卡。历史训练和以前的休息安排仍会保留。'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(false),
+                    child: const Text('取消'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(true),
+                    child: const Text('确认停用'),
+                  ),
+                ],
+              ),
+            );
+            if (confirm == true) {
+              await ref.read(workoutRepositoryProvider).unbind();
+            }
+          },
+          child: const Text('停用详细训练记录'),
         ),
       ],
     );
@@ -274,7 +322,9 @@ class _WorkoutDashboard extends ConsumerWidget {
       builder: (ctx) => const _QuickRecordSheet(),
     );
     if (result == null) return;
-    await ref.read(workoutRepositoryProvider).quickRecord(
+    await ref
+        .read(workoutRepositoryProvider)
+        .quickRecord(
           habitId: habitId,
           date: todayYmd(),
           name: result.name,
@@ -301,14 +351,16 @@ class _WorkoutDashboard extends ConsumerWidget {
   }
 }
 
-class _SessionList extends StatelessWidget {
+class _SessionList extends ConsumerWidget {
   const _SessionList({required this.habitId, required this.sessions});
 
   final String habitId;
   final List<WorkoutSessionRow> sessions;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summaries =
+        ref.watch(workoutSummariesProvider(habitId)).valueOrNull ?? {};
     final theme = Theme.of(context);
     return AppCard(
       child: Column(
@@ -328,10 +380,13 @@ class _SessionList extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(sessions[i].name, style: theme.textTheme.titleMedium),
+                          Text(
+                            sessions[i].name,
+                            style: theme.textTheme.titleMedium,
+                          ),
                           const SizedBox(height: 4),
                           Text(
-                            _subtitle(sessions[i]),
+                            '${_subtitle(sessions[i])}${summaries[sessions[i].id] == null ? '' : ' · ${summaries[sessions[i].id]!.exercises} 个动作 · ${summaries[sessions[i].id]!.sets} 组'}',
                             style: theme.textTheme.bodySmall,
                           ),
                         ],
@@ -402,10 +457,7 @@ class _QuickRecordSheetState extends State<_QuickRecordSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '只保留今天练过了；之后可以在同一条记录里补充动作明细。',
-          style: theme.textTheme.bodySmall,
-        ),
+        Text('只保留今天练过了；之后可以在同一条记录里补充动作明细。', style: theme.textTheme.bodySmall),
         const SizedBox(height: 12),
         TextField(
           controller: _name,
@@ -418,9 +470,7 @@ class _QuickRecordSheetState extends State<_QuickRecordSheet> {
         TextField(
           controller: _duration,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: '时长（分钟，可选）',
-          ),
+          decoration: const InputDecoration(labelText: '时长（分钟，可选）'),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -434,8 +484,9 @@ class _QuickRecordSheetState extends State<_QuickRecordSheet> {
             Navigator.of(context).pop(
               _QuickRecordResult(
                 name: _name.text.trim().isEmpty ? null : _name.text.trim(),
-                durationMinutes:
-                    minutes == null || minutes <= 0 ? null : minutes,
+                durationMinutes: minutes == null || minutes <= 0
+                    ? null
+                    : minutes,
                 note: _note.text.trim().isEmpty ? null : _note.text.trim(),
               ),
             );

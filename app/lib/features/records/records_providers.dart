@@ -15,19 +15,21 @@ final recordsMonthProvider = StateProvider<DateTime>((ref) {
 /// 近 7 天稳定度。
 final weekStabilityProvider = Provider<WeekStability>((ref) {
   final habits = ref.watch(habitsProvider).valueOrNull ?? const <Habit>[];
-  final records = ref.watch(allRecordsProvider).valueOrNull ?? const <DailyRecord>[];
+  final records =
+      ref.watch(allRecordsProvider).valueOrNull ?? const <DailyRecord>[];
   return computeWeekStability(
     habits: habits,
     records: records,
     today: ref.watch(todayDateProvider),
-    workout: ref.watch(workoutParticipationProvider),
+    workouts: ref.watch(workoutParticipationsProvider),
   );
 });
 
 /// 当前浏览月份的月度小结。
 final monthSummaryProvider = Provider<MonthSummary>((ref) {
   final habits = ref.watch(habitsProvider).valueOrNull ?? const <Habit>[];
-  final records = ref.watch(allRecordsProvider).valueOrNull ?? const <DailyRecord>[];
+  final records =
+      ref.watch(allRecordsProvider).valueOrNull ?? const <DailyRecord>[];
   final month = ref.watch(recordsMonthProvider);
   return computeMonthSummary(
     habits: habits,
@@ -35,6 +37,6 @@ final monthSummaryProvider = Provider<MonthSummary>((ref) {
     today: ref.watch(todayDateProvider),
     year: month.year,
     month: month.month,
-    workout: ref.watch(workoutParticipationProvider),
+    workouts: ref.watch(workoutParticipationsProvider),
   );
 });

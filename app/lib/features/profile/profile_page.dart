@@ -38,7 +38,8 @@ class ProfilePage extends ConsumerWidget {
         ],
       ),
       body: settingsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        loading: () =>
+            const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (error, _) => Center(
           child: Text('设置读取失败', style: Theme.of(context).textTheme.bodySmall),
         ),
@@ -57,10 +58,12 @@ class _ProfileBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(settingsControllerProvider.notifier);
     final habits = ref.watch(habitsProvider).valueOrNull ?? const <Habit>[];
-    final basicHabits =
-        habits.where((habit) => HabitIds.basic.contains(habit.id)).toList();
-    final customHabits =
-        habits.where((habit) => !HabitIds.basic.contains(habit.id)).toList();
+    final basicHabits = habits
+        .where((habit) => HabitIds.basic.contains(habit.id))
+        .toList();
+    final customHabits = habits
+        .where((habit) => !HabitIds.basic.contains(habit.id))
+        .toList();
     final hideSensitive = settings.hideSensitiveNames;
 
     return ListView(
@@ -117,9 +120,7 @@ class _ProfileBody extends ConsumerWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                settings.strictMode
-                    ? '没有豁免，断签即从头开始'
-                    : '每周 1 次豁免，断签不中断连续天数',
+                settings.strictMode ? '没有豁免，断签即从头开始' : '每周 1 次豁免，断签不中断连续天数',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -360,11 +361,9 @@ class _PeriodSheetState extends ConsumerState<_PeriodSheet> {
       Toast.show(context, '经期天数需在 1–14 天之间');
       return;
     }
-    await ref.read(settingsControllerProvider.notifier).savePeriod(
-          start: _start,
-          periodLength: length,
-          cycleLength: cycle,
-        );
+    await ref
+        .read(settingsControllerProvider.notifier)
+        .savePeriod(start: _start, periodLength: length, cycleLength: cycle);
     if (!mounted) return;
     Toast.show(context, '经期设置已保存');
     Navigator.of(context).pop();
@@ -377,10 +376,7 @@ class _PeriodSheetState extends ConsumerState<_PeriodSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '用于推算当前阶段，数据只保存在本机。',
-          style: theme.textTheme.bodySmall,
-        ),
+        Text('用于推算当前阶段，数据只保存在本机。', style: theme.textTheme.bodySmall),
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: () async {
@@ -454,12 +450,14 @@ class _NotificationGuideSheetState
     final habits = ref.read(habitsProvider).valueOrNull ?? const <Habit>[];
     final records =
         ref.read(allRecordsProvider).valueOrNull ?? const <DailyRecord>[];
-    await ref.read(reminderSchedulerProvider).sync(
+    await ref
+        .read(reminderSchedulerProvider)
+        .sync(
           settings: settings,
           habits: habits,
           records: records,
           today: todayYmd(),
-          workout: ref.read(workoutParticipationProvider),
+          workouts: ref.read(workoutParticipationsProvider),
         );
     if (mounted) Toast.show(context, '已重新安排提醒');
   }
@@ -483,10 +481,7 @@ class _NotificationGuideSheetState
           child: const Text('申请通知权限'),
         ),
         const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: _resync,
-          child: const Text('重新安排提醒'),
-        ),
+        OutlinedButton(onPressed: _resync, child: const Text('重新安排提醒')),
       ],
     );
   }

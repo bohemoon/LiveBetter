@@ -38,11 +38,17 @@ class TodayPage extends ConsumerWidget {
               _Header(targetTime: sleepTarget),
               const SizedBox(height: 20),
               Expanded(
-                child: ref.watch(habitsProvider).when(
-                      loading: () => const Center(child: CircularProgressIndicator()),
-                      error: (error, _) => _ErrorView(message: error.toString()),
+                child: ref
+                    .watch(habitsProvider)
+                    .when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (error, _) =>
+                          _ErrorView(message: error.toString()),
                       data: (habits) {
-                        final visible = habits.where((habit) => habit.enabled).toList();
+                        final visible = habits
+                            .where((habit) => habit.enabled)
+                            .toList();
                         final date = ref.watch(todayDateProvider);
                         final periodInfo = settings == null
                             ? null
@@ -53,11 +59,14 @@ class TodayPage extends ConsumerWidget {
                                 cycleLength: settings.cycleLength,
                                 today: date,
                               );
-                        final records = ref.watch(allRecordsProvider).valueOrNull ??
+                        final records =
+                            ref.watch(allRecordsProvider).valueOrNull ??
                             const <DailyRecord>[];
-                        final workout =
-                            ref.watch(workoutParticipationProvider);
-                        final pending = settings != null &&
+                        final workout = ref.watch(
+                          workoutParticipationsProvider,
+                        );
+                        final pending =
+                            settings != null &&
                                 settings.reminderEnabled &&
                                 _reminderReached(settings.reminderTime) &&
                                 visible.isNotEmpty
@@ -65,7 +74,7 @@ class TodayPage extends ConsumerWidget {
                                 habits: visible,
                                 records: records,
                                 today: date,
-                                workout: workout,
+                                workouts: workout,
                               )
                             : const <Habit>[];
 
@@ -88,22 +97,25 @@ class TodayPage extends ConsumerWidget {
                               child: visible.isEmpty
                                   ? const _EmptyView()
                                   : GridView.builder(
-                                      padding: const EdgeInsets.only(bottom: 24),
+                                      padding: const EdgeInsets.only(
+                                        bottom: 24,
+                                      ),
                                       itemCount: visible.length,
                                       gridDelegate:
                                           const SliverGridDelegateWithFixedCrossAxisCount(
-                                        crossAxisCount: 2,
-                                        mainAxisSpacing: 12,
-                                        crossAxisSpacing: 12,
-                                        childAspectRatio: 1.05,
-                                      ),
+                                            crossAxisCount: 2,
+                                            mainAxisSpacing: 12,
+                                            crossAxisSpacing: 12,
+                                            childAspectRatio: 1.05,
+                                          ),
                                       itemBuilder: (context, index) {
                                         final habit = visible[index];
                                         return _HabitCard(
                                           habit: habit,
                                           hideSensitive: hideSensitive,
-                                          onTap: () =>
-                                              context.push('/today/habit/${habit.id}'),
+                                          onTap: () => context.push(
+                                            '/today/habit/${habit.id}',
+                                          ),
                                         );
                                       },
                                     ),
@@ -178,11 +190,7 @@ class _PeriodCard extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
-            Icons.chevron_right,
-            size: 20,
-            color: scheme.onSurfaceVariant,
-          ),
+          Icon(Icons.chevron_right, size: 20, color: scheme.onSurfaceVariant),
         ],
       ),
     );
@@ -203,7 +211,11 @@ class _ReminderBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          Icon(Icons.notifications_none, size: 18, color: theme.colorScheme.primary),
+          Icon(
+            Icons.notifications_none,
+            size: 18,
+            color: theme.colorScheme.primary,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -275,7 +287,8 @@ class _HeaderState extends State<_Header> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final now = DateTime.now();
-    final dateText = '${DateFormat('M月d日').format(now)} ${_weekdays[now.weekday - 1]}';
+    final dateText =
+        '${DateFormat('M月d日').format(now)} ${_weekdays[now.weekday - 1]}';
     final countdown = _countdownText(now);
 
     return Column(
@@ -330,7 +343,9 @@ class _HabitCard extends ConsumerWidget {
                 ),
                 child: Text(
                   habit.type.label,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.primary,
+                  ),
                 ),
               ),
               const Spacer(),

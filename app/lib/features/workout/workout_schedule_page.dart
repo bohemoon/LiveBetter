@@ -17,7 +17,8 @@ class WorkoutSchedulePage extends ConsumerStatefulWidget {
   final String habitId;
 
   @override
-  ConsumerState<WorkoutSchedulePage> createState() => _WorkoutSchedulePageState();
+  ConsumerState<WorkoutSchedulePage> createState() =>
+      _WorkoutSchedulePageState();
 }
 
 class _WorkoutSchedulePageState extends ConsumerState<WorkoutSchedulePage> {
@@ -41,7 +42,10 @@ class _WorkoutSchedulePageState extends ConsumerState<WorkoutSchedulePage> {
       _versions = rows;
       if (rows.isNotEmpty) {
         final latest = rows.last;
-        _mode = WorkoutScheduleMode.parse(latest.mode);
+        final parsed = WorkoutScheduleMode.parse(latest.mode);
+        _mode = parsed == WorkoutScheduleMode.standard
+            ? WorkoutScheduleMode.free
+            : parsed;
         _weekdays
           ..clear()
           ..addAll(weekdaySet(latest.weekdays));
@@ -53,7 +57,8 @@ class _WorkoutSchedulePageState extends ConsumerState<WorkoutSchedulePage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final restDays = ref.watch(workoutRestDaysProvider(widget.habitId)).valueOrNull ??
+    final restDays =
+        ref.watch(workoutRestDaysProvider(widget.habitId)).valueOrNull ??
         const <WorkoutRestDayRow>[];
 
     if (_loading) {
@@ -68,8 +73,10 @@ class _WorkoutSchedulePageState extends ConsumerState<WorkoutSchedulePage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          Text('安排只影响全局完成率与提醒，不会改变已经保存的训练记录。',
-              style: theme.textTheme.bodySmall),
+          Text(
+            '安排只影响全局完成率与提醒，不会改变已经保存的训练记录。',
+            style: theme.textTheme.bodySmall,
+          ),
           const SizedBox(height: 16),
           AppCard(
             child: Column(
@@ -127,14 +134,13 @@ class _WorkoutSchedulePageState extends ConsumerState<WorkoutSchedulePage> {
           ),
           const SizedBox(height: 20),
           Text(
-            _versions.isEmpty
-                ? '保存后从今天生效'
-                : '新的安排从明天生效，补记旧日期仍按当时的安排解释',
+            _versions.isEmpty ? '保存后从今天生效' : '新的安排从明天生效，补记旧日期仍按当时的安排解释',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
           FilledButton(
-            onPressed: _mode == WorkoutScheduleMode.weekdays && _weekdays.isEmpty
+            onPressed:
+                _mode == WorkoutScheduleMode.weekdays && _weekdays.isEmpty
                 ? null
                 : _save,
             child: const Text('保存安排'),
@@ -179,10 +185,10 @@ class _WorkoutSchedulePageState extends ConsumerState<WorkoutSchedulePage> {
   }
 
   Future<void> _save() async {
-    final tomorrow = formatYmd(
-      DateTime.now().add(const Duration(days: 1)),
-    );
-    await ref.read(workoutRepositoryProvider).saveSchedule(
+    final tomorrow = formatYmd(DateTime.now().add(const Duration(days: 1)));
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveSchedule(
           habitId: widget.habitId,
           mode: _mode,
           weekdays: _mode == WorkoutScheduleMode.weekdays ? _weekdays : {},
@@ -194,7 +200,9 @@ class _WorkoutSchedulePageState extends ConsumerState<WorkoutSchedulePage> {
   }
 
   Future<void> _clearRest(String date) async {
-    await ref.read(workoutRepositoryProvider).clearRestDay(widget.habitId, date);
+    await ref
+        .read(workoutRepositoryProvider)
+        .clearRestDay(widget.habitId, date);
     if (mounted) Toast.show(context, '已恢复计划安排');
   }
 }

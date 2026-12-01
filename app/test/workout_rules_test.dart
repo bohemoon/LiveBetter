@@ -30,10 +30,7 @@ void main() {
       );
       expect(participation.participatesOn('2026-11-26'), false);
       expect(participation.isFreeMode, true);
-      expect(
-        planStateOn(participation, '2026-11-26'),
-        WorkoutPlanState.none,
-      );
+      expect(planStateOn(participation, '2026-11-26'), WorkoutPlanState.none);
     });
 
     test('按星期只在计划日参与，休息日与启用日前不参与', () {
@@ -54,11 +51,8 @@ void main() {
       expect(participation.participatesOn('2026-11-04'), false);
       expect(participation.participatesOn('2026-11-03'), false);
       expect(participation.participatesOn('2026-11-06'), true);
-      expect(participation.participatesOn('2026-10-30'), false);
-      expect(
-        planStateOn(participation, '2026-11-04'),
-        WorkoutPlanState.rest,
-      );
+      expect(participation.participatesOn('2026-10-30'), true);
+      expect(planStateOn(participation, '2026-11-04'), WorkoutPlanState.rest);
     });
 
     test('新安排从生效日期开始解释历史', () {
@@ -98,10 +92,7 @@ void main() {
     test('组文案不补 0，并按记录方式组合', () {
       final weight = _exercise(mode: 'weight');
       expect(
-        workoutSetLabel(
-          weight,
-          _set(weight: 60, reps: 8, completed: 1),
-        ),
+        workoutSetLabel(weight, _set(weight: 60, reps: 8, completed: 1)),
         '60kg · 8 次',
       );
       expect(
@@ -283,12 +274,7 @@ void main() {
             {'id': 't1', 'name': '模板'},
           ],
           'templateExercises': [
-            {
-              'id': 'te1',
-              'templateId': 't1',
-              'name': '卧推',
-              'mode': 'weight',
-            },
+            {'id': 'te1', 'templateId': 't1', 'name': '卧推', 'mode': 'weight'},
           ],
           'templateSets': [
             {'id': 'ts1', 'templateExerciseId': 'te1', 'reps': 8},

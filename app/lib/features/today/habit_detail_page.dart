@@ -6,6 +6,7 @@ import '../../core/providers.dart';
 import '../../data/models/models.dart';
 import '../../domain/check_in_rules.dart';
 import '../../domain/stats/habit_stats.dart';
+import '../../domain/workout/workout_rules.dart';
 import '../../shared/widgets/app_bottom_sheet.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/habit_background_card.dart';
@@ -27,10 +28,7 @@ class HabitDetailPage extends ConsumerWidget {
       return Scaffold(
         appBar: AppBar(),
         body: Center(
-          child: Text(
-            '未找到该打卡项',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+          child: Text('未找到该打卡项', style: Theme.of(context).textTheme.bodySmall),
         ),
       );
     }
@@ -55,7 +53,7 @@ class HabitDetailPage extends ConsumerWidget {
             _StatsCard(habit: habit, stats: stats),
           const SizedBox(height: 12),
           HabitBackgroundCard(habit: habit),
-          if (habit.type == HabitType.active) ...[
+          if (canBindWorkout(habit) || boundWorkout) ...[
             const SizedBox(height: 8),
             _WorkoutEntryCard(habitId: habit.id),
           ],
@@ -103,10 +101,7 @@ class _WorkoutStatsCard extends ConsumerWidget {
         children: [
           _StatItem(label: '本周训练', value: '$days 天'),
           _StatItem(label: '今日场次', value: '$done 次'),
-          _StatItem(
-            label: '今日状态',
-            value: done > 0 ? '已训练' : '待记录',
-          ),
+          _StatItem(label: '今日状态', value: done > 0 ? '已训练' : '待记录'),
         ],
       ),
     );
@@ -141,9 +136,7 @@ class _WorkoutEntryCard extends ConsumerWidget {
                     Text('训练记录', style: theme.textTheme.titleMedium),
                     const SizedBox(height: 4),
                     Text(
-                      bound
-                          ? '本周训练 $days 天 · 查看动作与组'
-                          : '记录每次训练的动作、组数、重量与时长',
+                      bound ? '本周训练 $days 天 · 查看动作与组' : '记录每次训练的动作、组数、重量与时长',
                       style: theme.textTheme.bodySmall,
                     ),
                   ],
@@ -202,10 +195,7 @@ class _StatsCard extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             _StatItem(label: '下次到期', value: stats.nextDueDate ?? '—'),
-            _StatItem(
-              label: '状态',
-              value: stats.doneToday ? '今天已完成' : '待完成',
-            ),
+            _StatItem(label: '状态', value: stats.doneToday ? '今天已完成' : '待完成'),
           ],
         ),
       );
@@ -252,7 +242,9 @@ class _ActiveActions extends ConsumerWidget {
     final theme = Theme.of(context);
     final now = DateTime.now();
     final date = checkInDateFor(habit, now);
-    final record = ref.watch(recordOnDateProvider((habitId: habit.id, date: date)));
+    final record = ref.watch(
+      recordOnDateProvider((habitId: habit.id, date: date)),
+    );
     final isMakeupDate = date != ref.watch(todayDateProvider);
 
     if (record == null) {
@@ -416,7 +408,10 @@ class _MeterActions extends ConsumerWidget {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Text('$amount', style: theme.textTheme.headlineSmall),
-            Text(' / $goal ${habit.unit ?? ''}', style: theme.textTheme.bodyMedium),
+            Text(
+              ' / $goal ${habit.unit ?? ''}',
+              style: theme.textTheme.bodyMedium,
+            ),
           ],
         ),
         const SizedBox(height: 12),
@@ -438,7 +433,11 @@ class _MeterActions extends ConsumerWidget {
             const SizedBox(width: 24),
             FilledButton(
               onPressed: () async {
-                final next = await controller.incrementMeter(habit, date, amount);
+                final next = await controller.incrementMeter(
+                  habit,
+                  date,
+                  amount,
+                );
                 if (next >= goal && context.mounted) {
                   Toast.show(context, '今日已达标');
                 }
@@ -452,7 +451,9 @@ class _MeterActions extends ConsumerWidget {
           Text(
             '今日已达标',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
           ),
         ],
       ],

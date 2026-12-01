@@ -9,8 +9,11 @@ import '../workout/workout_rules.dart';
 /// 参与记录页统计的打卡项：必选或已启用，且排除周期型。
 List<Habit> trackedHabits(Iterable<Habit> habits) {
   return habits
-      .where((habit) =>
-          (habit.isRequired || habit.enabled) && habit.type != HabitType.periodic)
+      .where(
+        (habit) =>
+            (habit.isRequired || habit.enabled) &&
+            habit.type != HabitType.periodic,
+      )
       .toList();
 }
 
@@ -125,8 +128,13 @@ WeekStability computeWeekStability({
   required String today,
   int length = 7,
   WorkoutParticipation? workout,
+  Map<String, WorkoutParticipation> workouts = const {},
 }) {
   final tracked = trackedHabits(habits);
+  final policies = Map<String, WorkoutParticipation>.of(workouts);
+  if (workout != null) {
+    policies.putIfAbsent(workout.habitId, () => workout);
+  }
   final index = _indexRecords(records);
   final todayDate = parseYmd(today);
 
@@ -135,7 +143,7 @@ WeekStability computeWeekStability({
   final days = <DayProgress>[];
   for (var offset = length - 1; offset >= 0; offset--) {
     final date = formatYmd(todayDate.subtract(Duration(days: offset)));
-    final progress = _dayProgress(tracked, index, date, workout);
+    final progress = _dayProgress(tracked, index, date, policies);
     days.add(progress);
     done += progress.met;
     total += progress.total;
@@ -151,8 +159,13 @@ MonthSummary computeMonthSummary({
   required int year,
   required int month,
   WorkoutParticipation? workout,
+  Map<String, WorkoutParticipation> workouts = const {},
 }) {
   final tracked = trackedHabits(habits);
+  final policies = Map<String, WorkoutParticipation>.of(workouts);
+  if (workout != null) {
+    policies.putIfAbsent(workout.habitId, () => workout);
+  }
   final index = _indexRecords(records);
   final daysInMonth = DateTime(year, month + 1, 0).day;
   final monthEnd = formatYmd(DateTime(year, month, daysInMonth));
@@ -164,15 +177,16 @@ MonthSummary computeMonthSummary({
   for (var day = 1; day <= daysInMonth; day++) {
     final date = formatYmd(DateTime(year, month, day));
     if (date.compareTo(today) > 0) break;
-    final progress = _dayProgress(tracked, index, date, workout);
+    final progress = _dayProgress(tracked, index, date, policies);
     days.add(progress);
     done += progress.met;
     total += progress.total;
     if (progress.isFull) fullDays++;
   }
 
-  final activeHabits =
-      tracked.where((habit) => habit.createdAt.compareTo(monthEnd) <= 0).length;
+  final activeHabits = tracked
+      .where((habit) => habit.createdAt.compareTo(monthEnd) <= 0)
+      .length;
 
   return MonthSummary(
     year: year,
@@ -189,15 +203,13 @@ DayProgress _dayProgress(
   List<Habit> tracked,
   Map<String, Map<String, DailyRecord>> index,
   String date,
-  WorkoutParticipation? workout,
+  Map<String, WorkoutParticipation> workouts,
 ) {
   var met = 0;
   var total = 0;
   for (final habit in tracked) {
     if (date.compareTo(habit.createdAt) < 0) continue;
-    if (workout != null &&
-        workout.habitId == habit.id &&
-        !workout.participatesOn(date)) {
+    if (workouts[habit.id]?.participatesOn(date) == false) {
       continue;
     }
     total++;

@@ -1,6 +1,8 @@
 import '../db/database.dart';
 import '../../domain/workout/workout_rules.dart';
 
+typedef WorkoutSessionSummary = ({int exercises, int sets});
+
 /// 训练组草稿。
 class WorkoutSetDraft {
   const WorkoutSetDraft({
@@ -31,8 +33,12 @@ class WorkoutSetDraft {
     return WorkoutSetDraft(
       weight: clearWeight ? null : (weight ?? this.weight),
       reps: clearReps ? null : (reps ?? this.reps),
-      durationSeconds: clearDuration ? null : (durationSeconds ?? this.durationSeconds),
-      distanceMeters: clearDistance ? null : (distanceMeters ?? this.distanceMeters),
+      durationSeconds: clearDuration
+          ? null
+          : (durationSeconds ?? this.durationSeconds),
+      distanceMeters: clearDistance
+          ? null
+          : (distanceMeters ?? this.distanceMeters),
       completed: completed ?? this.completed,
     );
   }
@@ -154,16 +160,30 @@ abstract class WorkoutRepository {
 
   Future<void> unbind();
 
+  /// 保留所有项目的历史安排，切换绑定也不改变旧日期的统计。
+  Stream<List<WorkoutScheduleRow>> watchAllSchedules();
+  Stream<List<WorkoutRestDayRow>> watchAllRestDays();
+
   Stream<List<WorkoutSessionRow>> watchSessions(String habitId);
 
-  Stream<List<WorkoutSessionRow>> watchSessionsByDate(String habitId, String date);
+  Stream<Map<String, WorkoutSessionSummary>> watchSessionSummaries(
+    String habitId,
+  );
+
+  Stream<List<WorkoutSessionRow>> watchSessionsByDate(
+    String habitId,
+    String date,
+  );
 
   Future<WorkoutSessionRow?> findSession(String id);
 
   Future<WorkoutSessionDraft?> loadSessionDraft(String id);
 
   /// 保存场次；[complete] 为真时同时写入当日打卡。
-  Future<String> saveSession(WorkoutSessionDraft draft, {required bool complete});
+  Future<String> saveSession(
+    WorkoutSessionDraft draft, {
+    required bool complete,
+  });
 
   /// 快捷记录“今天练过了”。
   Future<void> quickRecord({
@@ -217,8 +237,8 @@ abstract class WorkoutRepository {
     String? name,
   });
 
-  /// 相同动作最近一次实际完成的组，键为动作名称。
-  Future<Map<String, String>> lastPerformance(String habitId);
+  /// 名称、记录模式和单位口径均一致的最近实际完成组。
+  Future<Map<WorkoutExerciseKey, String>> lastPerformance(String habitId);
 
   /// 按场次列出包含的动作名称，用于历史搜索。
   Future<Map<String, List<String>>> exerciseNamesBySession(String habitId);

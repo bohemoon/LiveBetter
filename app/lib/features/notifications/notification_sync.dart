@@ -25,20 +25,28 @@ class _NotificationSyncState extends ConsumerState<NotificationSync> {
     final habits = ref.watch(habitsProvider).valueOrNull;
     final records = ref.watch(allRecordsProvider).valueOrNull;
     final today = ref.watch(todayDateProvider);
-    final workout = ref.watch(workoutParticipationProvider);
+    final workout = ref.watch(workoutParticipationsProvider);
     if (settings == null || habits == null || records == null) {
       return const SizedBox.shrink();
     }
 
     final habitsSignature = habits
-        .map((habit) => '${habit.id}:${habit.name}:${habit.enabled}:'
-            '${habit.type.name}:${habit.intervalDays}')
+        .map(
+          (habit) =>
+              '${habit.id}:${habit.name}:${habit.enabled}:'
+              '${habit.type.name}:${habit.intervalDays}',
+        )
         .join(',');
     final recordsSignature = records
-        .where((record) => record.date == today ||
-            record.status == RecordStatus.success)
-        .map((record) => '${record.habitId}:${record.date}:'
-            '${record.status?.value}:${record.amount}')
+        .where(
+          (record) =>
+              record.date == today || record.status == RecordStatus.success,
+        )
+        .map(
+          (record) =>
+              '${record.habitId}:${record.date}:'
+              '${record.status?.value}:${record.amount}',
+        )
         .join(',');
     final signature = [
       today,
@@ -48,21 +56,26 @@ class _NotificationSyncState extends ConsumerState<NotificationSync> {
       settings.strictMode,
       habitsSignature,
       recordsSignature,
-      workout == null
-          ? 'no-workout'
-          : '${workout.enabledAt}:${workout.versions.map((v) => '${v.effectiveFrom}/${v.mode.value}/${v.weekdays.join('')}').join(',')}:${workout.restDates.join(',')}',
+      workout.entries
+          .map(
+            (e) =>
+                '${e.key}:${e.value.enabledAt}:${e.value.versions.map((v) => '${v.effectiveFrom}/${v.mode.value}/${v.weekdays.join("-")}').join(",")}:${e.value.restDates.join(",")}',
+          )
+          .join('|'),
     ].join('|');
 
     if (signature != _lastSignature) {
       _lastSignature = signature;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        ref.read(reminderSchedulerProvider).sync(
+        ref
+            .read(reminderSchedulerProvider)
+            .sync(
               settings: settings,
               habits: habits,
               records: records,
               today: today,
-              workout: workout,
+              workouts: workout,
             );
       });
     }

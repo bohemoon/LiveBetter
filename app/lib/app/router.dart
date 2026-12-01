@@ -35,7 +35,9 @@ final GoRouter appRouter = GoRouter(
                 GoRoute(
                   path: 'habit/:id',
                   builder: (context, state) {
-                    return HabitDetailPage(habitId: state.pathParameters['id']!);
+                    return HabitDetailPage(
+                      habitId: state.pathParameters['id']!,
+                    );
                   },
                   routes: [
                     GoRoute(
@@ -84,7 +86,11 @@ final GoRouter appRouter = GoRouter(
                               builder: (context, state) {
                                 return WorkoutEditorPage(
                                   habitId: state.pathParameters['id']!,
-                                  newTemplate: true,
+                                  templateId:
+                                      state.uri.queryParameters['template'],
+                                  newTemplate:
+                                      state.uri.queryParameters['template'] ==
+                                      null,
                                 );
                               },
                             ),
@@ -131,9 +137,7 @@ final GoRouter appRouter = GoRouter(
                 GoRoute(
                   path: 'habit/:id/edit',
                   builder: (context, state) {
-                    return HabitEditorPage(
-                      habitId: state.pathParameters['id'],
-                    );
+                    return HabitEditorPage(habitId: state.pathParameters['id']);
                   },
                 ),
               ],
@@ -161,9 +165,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   @override
   void initState() {
     super.initState();
-    _lifecycleListener = AppLifecycleListener(
-      onResume: () => _refreshToday(),
-    );
+    _lifecycleListener = AppLifecycleListener(onResume: () => _refreshToday());
   }
 
   @override

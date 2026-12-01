@@ -29,19 +29,16 @@ class WorkoutTemplatesPage extends ConsumerWidget {
           IconButton(
             tooltip: '新建模板',
             icon: const Icon(Icons.add),
-            onPressed: () => context.push(
-              '/today/habit/$habitId/workout/templates/edit',
-            ),
+            onPressed: () =>
+                context.push('/today/habit/$habitId/workout/templates/edit'),
           ),
         ],
       ),
       body: templatesAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-        error: (error, _) => Center(
-          child: Text('模板读取失败', style: theme.textTheme.bodySmall),
-        ),
+        loading: () =>
+            const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        error: (error, _) =>
+            Center(child: Text('模板读取失败', style: theme.textTheme.bodySmall)),
         data: (templates) {
           if (templates.isEmpty) {
             return Center(
@@ -64,13 +61,17 @@ class WorkoutTemplatesPage extends ConsumerWidget {
               return AppCard(
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: Text(template.name, style: theme.textTheme.titleMedium),
+                  title: Text(
+                    template.name,
+                    style: theme.textTheme.titleMedium,
+                  ),
                   subtitle: Text('点击使用模板', style: theme.textTheme.bodySmall),
                   trailing: PopupMenuButton<String>(
                     onSelected: (value) =>
                         _handle(context, ref, value, template),
                     itemBuilder: (_) => const [
                       PopupMenuItem(value: 'use', child: Text('使用')),
+                      PopupMenuItem(value: 'edit', child: Text('编辑动作和组')),
                       PopupMenuItem(value: 'rename', child: Text('重命名')),
                       PopupMenuItem(value: 'delete', child: Text('删除')),
                     ],
@@ -91,7 +92,11 @@ class WorkoutTemplatesPage extends ConsumerWidget {
     String action,
     WorkoutTemplateRow template,
   ) async {
-    if (action == 'rename') {
+    if (action == 'edit') {
+      context.push(
+        '/today/habit/$habitId/workout/templates/edit?template=${template.id}',
+      );
+    } else if (action == 'rename') {
       await _rename(context, ref, template);
     } else if (action == 'delete') {
       await _delete(context, ref, template);
@@ -105,7 +110,9 @@ class WorkoutTemplatesPage extends ConsumerWidget {
     WidgetRef ref,
     WorkoutTemplateRow template,
   ) async {
-    final id = await ref.read(workoutRepositoryProvider).createDraftFromTemplate(
+    final id = await ref
+        .read(workoutRepositoryProvider)
+        .createDraftFromTemplate(
           habitId: habitId,
           date: todayYmd(),
           templateId: template.id,
@@ -144,11 +151,18 @@ class WorkoutTemplatesPage extends ConsumerWidget {
     );
     controller.dispose();
     if (name == null || name.isEmpty) return;
-    final draft =
-        await ref.read(workoutRepositoryProvider).loadTemplateDraft(template.id);
+    final draft = await ref
+        .read(workoutRepositoryProvider)
+        .loadTemplateDraft(template.id);
     if (draft == null) return;
-    await ref.read(workoutRepositoryProvider).saveTemplate(
-          WorkoutTemplateDraft(id: draft.id, name: name, exercises: draft.exercises),
+    await ref
+        .read(workoutRepositoryProvider)
+        .saveTemplate(
+          WorkoutTemplateDraft(
+            id: draft.id,
+            name: name,
+            exercises: draft.exercises,
+          ),
         );
     if (context.mounted) Toast.show(context, '模板已重命名');
   }

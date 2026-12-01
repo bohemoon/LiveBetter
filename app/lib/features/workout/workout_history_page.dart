@@ -51,12 +51,10 @@ class _WorkoutHistoryPageState extends ConsumerState<WorkoutHistoryPage> {
     return Scaffold(
       appBar: AppBar(titleSpacing: 0, title: const Text('历史记录')),
       body: sessions.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-        error: (error, _) => Center(
-          child: Text('历史读取失败', style: theme.textTheme.bodySmall),
-        ),
+        loading: () =>
+            const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        error: (error, _) =>
+            Center(child: Text('历史读取失败', style: theme.textTheme.bodySmall)),
         data: (rows) {
           final done = rows.where((row) => row.status == 'done').toList();
           return FutureBuilder<Map<String, List<String>>>(
@@ -68,8 +66,9 @@ class _WorkoutHistoryPageState extends ConsumerState<WorkoutHistoryPage> {
                   : done.where((row) {
                       if (row.name.toLowerCase().contains(query)) return true;
                       final exercises = names[row.id] ?? const <String>[];
-                      return exercises
-                          .any((name) => name.toLowerCase().contains(query));
+                      return exercises.any(
+                        (name) => name.toLowerCase().contains(query),
+                      );
                     }).toList();
               return Column(
                 children: [
@@ -125,9 +124,16 @@ class _WorkoutHistoryPageState extends ConsumerState<WorkoutHistoryPage> {
                                       ),
                                     ],
                                   ),
-                                  onTap: () => context.push(
-                                    '/today/habit/${widget.habitId}/workout/edit?session=${session.id}',
-                                  ),
+                                  onTap: () async {
+                                    await context.push(
+                                      '/today/habit/${widget.habitId}/workout/edit?session=${session.id}',
+                                    );
+                                    if (mounted) {
+                                      setState(
+                                        () => _exerciseNames = _loadNames(),
+                                      );
+                                    }
+                                  },
                                 ),
                               );
                             },
@@ -167,9 +173,7 @@ class _WorkoutHistoryPageState extends ConsumerState<WorkoutHistoryPage> {
             sourceSessionId: session.id,
           );
       if (!mounted) return;
-      context.push(
-        '/today/habit/${widget.habitId}/workout/edit?session=$id',
-      );
+      context.push('/today/habit/${widget.habitId}/workout/edit?session=$id');
       return;
     }
 

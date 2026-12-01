@@ -19,6 +19,7 @@ class ReminderScheduler {
     required List<DailyRecord> records,
     required String today,
     WorkoutParticipation? workout,
+    Map<String, WorkoutParticipation> workouts = const {},
   }) async {
     if (settings.reminderEnabled) {
       final pending = pendingReminderHabits(
@@ -26,6 +27,7 @@ class ReminderScheduler {
         records: records,
         today: today,
         workout: workout,
+        workouts: workouts,
       );
       final body = pending.isEmpty
           ? '今天可以慢一点，按自己的节奏来'

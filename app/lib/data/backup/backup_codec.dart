@@ -5,7 +5,7 @@ import '../models/models.dart';
 
 /// 备份文件格式标识与版本。
 const String kBackupFormat = 'livebetter';
-const int kBackupVersion = 2;
+const int kBackupVersion = 3;
 
 /// 健身模块的原始备份数据；以行级 JSON 保存，导入时再校验引用关系。
 class WorkoutBackup {
@@ -94,7 +94,8 @@ String encodeBackup({
 /// 备份文件名：`livebetter-backup-YYYYMMDD.json`。
 String backupFileName([DateTime? now]) {
   final date = now ?? DateTime.now();
-  final stamp = '${date.year.toString().padLeft(4, '0')}'
+  final stamp =
+      '${date.year.toString().padLeft(4, '0')}'
       '${date.month.toString().padLeft(2, '0')}'
       '${date.day.toString().padLeft(2, '0')}';
   return 'livebetter-backup-$stamp.json';
@@ -201,10 +202,12 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
     if (item is! Map) continue;
     final habitId = _asString(_value(item, ['habitId', 'habit_id']));
     final mode = _asString(_value(item, ['mode']));
-    final effectiveFrom = _asDate(_value(item, ['effectiveFrom', 'effective_from']));
+    final effectiveFrom = _asDate(
+      _value(item, ['effectiveFrom', 'effective_from']),
+    );
     if (habitId == null ||
         !habitIds.contains(habitId) ||
-        (mode != 'free' && mode != 'weekdays') ||
+        (mode != 'free' && mode != 'weekdays' && mode != 'standard') ||
         effectiveFrom == null) {
       continue;
     }
@@ -213,13 +216,15 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
       'mode': mode,
       'weekdays': _asInt(_value(item, ['weekdays'])) ?? 0,
       'effectiveFrom': effectiveFrom,
-      'createdAt': _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
+      'createdAt':
+          _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
     });
   }
 
   final restDays = <Map<String, dynamic>>[];
   final restKeys = <String>{};
-  for (final item in _asList(_value(raw, ['restDays', 'rest_days'])) ?? const []) {
+  for (final item
+      in _asList(_value(raw, ['restDays', 'rest_days'])) ?? const []) {
     if (item is! Map) continue;
     final habitId = _asString(_value(item, ['habitId', 'habit_id']));
     final date = _asDate(_value(item, ['date']));
@@ -233,7 +238,8 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
       'habitId': habitId,
       'date': date,
       'note': _asString(_value(item, ['note'])),
-      'createdAt': _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
+      'createdAt':
+          _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
     });
   }
 
@@ -268,12 +274,17 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
       'status': status,
       'startedAt': _asString(_value(item, ['startedAt', 'started_at'])),
       'endedAt': _asString(_value(item, ['endedAt', 'ended_at'])),
-      'durationSeconds':
-          _asInt(_value(item, ['durationSeconds', 'duration_seconds'])),
-      'durationSource': _asString(_value(item, ['durationSource', 'duration_source'])),
+      'durationSeconds': _asInt(
+        _value(item, ['durationSeconds', 'duration_seconds']),
+      ),
+      'durationSource': _asString(
+        _value(item, ['durationSource', 'duration_source']),
+      ),
       'note': _asString(_value(item, ['note'])),
-      'createdAt': _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
-      'updatedAt': _asString(_value(item, ['updatedAt', 'updated_at'])) ?? nowIso(),
+      'createdAt':
+          _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
+      'updatedAt':
+          _asString(_value(item, ['updatedAt', 'updated_at'])) ?? nowIso(),
     });
   }
 
@@ -291,7 +302,10 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
         !sessionIds.contains(sessionId) ||
         name == null ||
         name.trim().isEmpty ||
-        (mode != 'weight' && mode != 'reps' && mode != 'time' && mode != 'cardio') ||
+        (mode != 'weight' &&
+            mode != 'reps' &&
+            mode != 'time' &&
+            mode != 'cardio') ||
         !exerciseIds.add(id)) {
       continue;
     }
@@ -323,8 +337,12 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
       'exerciseId': exerciseId,
       'weight': _asDouble(_value(item, ['weight'])),
       'reps': _asInt(_value(item, ['reps'])),
-      'durationSeconds': _asInt(_value(item, ['durationSeconds', 'duration_seconds'])),
-      'distanceMeters': _asInt(_value(item, ['distanceMeters', 'distance_meters'])),
+      'durationSeconds': _asInt(
+        _value(item, ['durationSeconds', 'duration_seconds']),
+      ),
+      'distanceMeters': _asInt(
+        _value(item, ['distanceMeters', 'distance_meters']),
+      ),
       'completed': (_asBool(_value(item, ['completed'])) ?? false) ? 1 : 0,
       'sortOrder': _asInt(_value(item, ['sortOrder', 'sort_order'])) ?? 0,
     });
@@ -346,15 +364,18 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
     templates.add(<String, dynamic>{
       'id': id,
       'name': name,
-      'createdAt': _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
-      'updatedAt': _asString(_value(item, ['updatedAt', 'updated_at'])) ?? nowIso(),
+      'createdAt':
+          _asString(_value(item, ['createdAt', 'created_at'])) ?? nowIso(),
+      'updatedAt':
+          _asString(_value(item, ['updatedAt', 'updated_at'])) ?? nowIso(),
     });
   }
 
   final templateExercises = <Map<String, dynamic>>[];
   final templateExerciseIds = <String>{};
   for (final item
-      in _asList(_value(raw, ['templateExercises', 'template_exercises'])) ?? const []) {
+      in _asList(_value(raw, ['templateExercises', 'template_exercises'])) ??
+          const []) {
     if (item is! Map) continue;
     final id = _asString(_value(item, ['id']));
     final templateId = _asString(_value(item, ['templateId', 'template_id']));
@@ -366,7 +387,10 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
         !templateIds.contains(templateId) ||
         name == null ||
         name.trim().isEmpty ||
-        (mode != 'weight' && mode != 'reps' && mode != 'time' && mode != 'cardio') ||
+        (mode != 'weight' &&
+            mode != 'reps' &&
+            mode != 'time' &&
+            mode != 'cardio') ||
         !templateExerciseIds.add(id)) {
       continue;
     }
@@ -401,8 +425,12 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
       'templateExerciseId': exerciseId,
       'weight': _asDouble(_value(item, ['weight'])),
       'reps': _asInt(_value(item, ['reps'])),
-      'durationSeconds': _asInt(_value(item, ['durationSeconds', 'duration_seconds'])),
-      'distanceMeters': _asInt(_value(item, ['distanceMeters', 'distance_meters'])),
+      'durationSeconds': _asInt(
+        _value(item, ['durationSeconds', 'duration_seconds']),
+      ),
+      'distanceMeters': _asInt(
+        _value(item, ['distanceMeters', 'distance_meters']),
+      ),
       'sortOrder': _asInt(_value(item, ['sortOrder', 'sort_order'])) ?? 0,
     });
   }
@@ -495,7 +523,8 @@ Habit? _parseHabit(dynamic raw) {
   }
   if (type == null) return null;
 
-  final createdAt = _asDate(_value(raw, ['createdAt', 'created_at'])) ?? todayYmd();
+  final createdAt =
+      _asDate(_value(raw, ['createdAt', 'created_at'])) ?? todayYmd();
   final updatedAt =
       _asString(_value(raw, ['updatedAt', 'updated_at'])) ?? nowIso();
   final targetTime = _asTime(_value(raw, ['targetTime', 'target_time']));
@@ -527,9 +556,7 @@ DailyRecord? _parseRecord(dynamic raw) {
   final date = _asDate(_value(raw, ['date']));
   if (habitId == null || habitId.isEmpty || date == null) return null;
 
-  final status = RecordStatus.parse(
-    _asString(_value(raw, ['status'])),
-  );
+  final status = RecordStatus.parse(_asString(_value(raw, ['status'])));
   final amount = _asInt(_value(raw, ['amount']));
   if (status == null && amount == null) return null;
 
@@ -550,23 +577,24 @@ AppSettingsData? _parseSettings(dynamic raw) {
     strictMode: _asBool(_value(raw, ['strictMode', 'strict_mode'])) ?? false,
     reminderEnabled:
         _asBool(_value(raw, ['reminderEnabled', 'reminder_enabled'])) ?? true,
-    reminderTime: _asTime(_value(raw, ['reminderTime', 'reminder_time'])) ??
-        '22:45',
+    reminderTime:
+        _asTime(_value(raw, ['reminderTime', 'reminder_time'])) ?? '22:45',
     hideSensitiveNames:
         _asBool(_value(raw, ['hideSensitiveNames', 'hide_sensitive_names'])) ??
-            true,
+        true,
     appLockEnabled: false,
     gender: _asString(_value(raw, ['gender'])) ?? 'female',
     theme: _asString(_value(raw, ['theme'])) ?? 'green',
     periodEnabled:
         _asBool(_value(raw, ['periodEnabled', 'period_enabled'])) ?? false,
     periodStart: start,
-    periodLength:
-        _asInt(_value(raw, ['periodLength', 'period_length'])) ?? 5,
+    periodLength: _asInt(_value(raw, ['periodLength', 'period_length'])) ?? 5,
     cycleLength: _asInt(_value(raw, ['cycleLength', 'cycle_length'])) ?? 28,
     periodicReminderEnabled:
-        _asBool(_value(raw, ['periodicReminderEnabled', 'periodic_reminder_enabled'])) ??
-            true,
+        _asBool(
+          _value(raw, ['periodicReminderEnabled', 'periodic_reminder_enabled']),
+        ) ??
+        true,
   );
 }
 
