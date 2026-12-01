@@ -47,6 +47,8 @@ jobs:
     name: 构建 release APK
     runs-on: ubuntu-latest
     needs: analyze-test
+    outputs:
+      release_signed: ${{ steps.signing.outputs.release_signed }}
     steps:
       - uses: actions/checkout@v5
 
@@ -61,8 +63,9 @@ jobs:
           channel: stable
           cache: true
 
-      # 配置了签名 Secrets 时使用正式签名，否则回落到 debug 签名（仅用于验证构建）
+      # 分支构建可使用调试签名；公开发布必须使用固定的签名密钥。
       - name: 还原签名配置
+        id: signing
         working-directory: app/android
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -70,6 +73,12 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          echo "release_signed=false" >> "$GITHUB_OUTPUT"
+          if [ -n "$KEYSTORE_BASE64" ] && \
+             { [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; }; then
+            echo "Signing configuration is incomplete."
+            exit 1
+          fi
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > livebetter-release.jks
             cat > key.properties <<EOF
@@ -78,6 +87,9 @@ jobs:
           keyAlias=$KEY_ALIAS
           storeFile=livebetter-release.jks
           EOF
+            echo "release_signed=true" >> "$GITHUB_OUTPUT"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "No release signing secrets: build for verification only; publish locally signed assets manually."
           fi
 
       - name: 拉取依赖
@@ -94,6 +106,7 @@ jobs:
             echo "tag ${GITHUB_REF_NAME} 与 pubspec version ${version} 不一致"
             exit 1
           fi
+          test -s "../release-notes/${GITHUB_REF_NAME}.md"
 
       - name: 构建 APK
         working-directory: app
@@ -118,16 +131,28 @@ jobs:
             app/build/app/outputs/flutter-apk/*.sha256
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          name: release-notes
+          path: release-notes/${{ github.ref_name }}.md
+          if-no-files-found: error
+
   release:
     name: 发布 Release
     runs-on: ubuntu-latest
     needs: build-apk
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && needs.build-apk.outputs.release_signed == 'true'
     steps:
       - uses: actions/download-artifact@v4
         with:
           name: livebetter-apk
           path: dist
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes
 
       - name: 读取版本说明
         id: notes
@@ -140,3 +165,6 @@ jobs:
             dist/LiveBetter-*.apk
             dist/LiveBetter-*.apk.sha256
           generate_release_notes: true
+          body_path: release-notes/${{ github.ref_name }}.md
+          draft: false
+          make_latest: true
