@@ -8,7 +8,6 @@ import '../../data/providers.dart';
 import '../../domain/habit_presets.dart';
 import '../../shared/widgets/app_bottom_sheet.dart';
 import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/habit_background_card.dart';
 import '../../shared/widgets/segmented_control.dart';
 import '../../shared/widgets/toast.dart';
 import '../today/today_providers.dart';
@@ -34,10 +33,7 @@ class HabitEditorPage extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: Text(isEdit ? '编辑项目' : '新建项目'),
-      ),
+      appBar: AppBar(titleSpacing: 0, title: Text(isEdit ? '编辑项目' : '新建项目')),
       body: _HabitForm(habit: habit),
     );
   }
@@ -135,7 +131,10 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
 
     final sortOrder = habits.isEmpty
         ? 1
-        : habits.map((habit) => habit.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
+        : habits
+                  .map((habit) => habit.sortOrder)
+                  .reduce((a, b) => a > b ? a : b) +
+              1;
     final habit = Habit(
       id: 'custom_${DateTime.now().millisecondsSinceEpoch}',
       name: name,
@@ -155,11 +154,9 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
         return;
       }
       final unit = _unit.text.trim();
-      await repository.save(habit.copyWith(
-        goal: goal,
-        unit: unit.isEmpty ? '次' : unit,
-        step: 1,
-      ));
+      await repository.save(
+        habit.copyWith(goal: goal, unit: unit.isEmpty ? '次' : unit, step: 1),
+      );
     } else if (_type == HabitType.periodic) {
       final interval = int.tryParse(_interval.text.trim()) ?? 0;
       if (interval < 1 || interval > 3650) {
@@ -199,9 +196,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         Text(
-          _isEdit
-              ? '调整名称或别名，修改后立即生效。'
-              : '新项目从今天开始计算，之后可以随时在「我的」里调整。',
+          _isEdit ? '调整名称或别名，修改后立即生效。' : '新项目从今天开始计算，之后可以随时在「我的」里调整。',
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
@@ -294,10 +289,6 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
               ],
             ),
           ),
-        if (_isEdit) ...[
-          const SizedBox(height: 20),
-          HabitBackgroundCard(habit: widget.habit!),
-        ],
         const SizedBox(height: 24),
         FilledButton(onPressed: _save, child: Text(_isEdit ? '保存' : '创建')),
         if (_isEdit && !widget.habit!.isRequired) ...[

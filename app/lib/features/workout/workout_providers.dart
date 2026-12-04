@@ -6,6 +6,26 @@ import '../../data/providers.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../domain/workout/workout_rules.dart';
 
+final workoutProjectsProvider = StreamProvider<List<WorkoutProjectRow>>(
+  (ref) => ref.watch(workoutRepositoryProvider).watchProjects(),
+);
+final allWorkoutSessionsProvider = StreamProvider<List<WorkoutSessionRow>>(
+  (ref) => ref.watch(workoutRepositoryProvider).watchAllSessions(),
+);
+final workoutResultsProvider = StreamProvider<List<WorkoutResult>>(
+  (ref) => ref.watch(workoutRepositoryProvider).watchResults(),
+);
+
+final workoutProjectProgressProvider =
+    StreamProvider.family<
+      Map<WorkoutExerciseKey, WorkoutProjectProgress>,
+      WorkoutDateKey
+    >(
+      (ref, key) => ref
+          .watch(workoutRepositoryProvider)
+          .watchProjectProgress(key.habitId, key.date),
+    );
+
 /// 当前健身模块绑定。
 final workoutBindingRowProvider = StreamProvider<WorkoutBindingRow?>(
   (ref) => ref.watch(workoutRepositoryProvider).watchBinding(),

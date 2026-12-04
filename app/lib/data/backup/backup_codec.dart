@@ -5,11 +5,13 @@ import '../models/models.dart';
 
 /// 备份文件格式标识与版本。
 const String kBackupFormat = 'livebetter';
-const int kBackupVersion = 3;
+const int kBackupVersion = 5;
 
 /// 健身模块的原始备份数据；以行级 JSON 保存，导入时再校验引用关系。
 class WorkoutBackup {
   const WorkoutBackup({
+    this.projects,
+    this.projectChecks = const [],
     this.binding,
     this.schedules = const [],
     this.restDays = const [],
@@ -22,6 +24,10 @@ class WorkoutBackup {
   });
 
   final Map<String, dynamic>? binding;
+
+  /// null 表示旧备份未包含项目库；空列表表示用户主动清空。
+  final List<Map<String, dynamic>>? projects;
+  final List<Map<String, dynamic>> projectChecks;
   final List<Map<String, dynamic>> schedules;
   final List<Map<String, dynamic>> restDays;
   final List<Map<String, dynamic>> sessions;
@@ -36,7 +42,9 @@ class WorkoutBackup {
       schedules.isEmpty &&
       restDays.isEmpty &&
       sessions.isEmpty &&
-      templates.isEmpty;
+      templates.isEmpty &&
+      projects == null &&
+      projectChecks.isEmpty;
 }
 
 /// 编解码或校验失败，`message` 可直接展示给用户。
@@ -170,6 +178,9 @@ BackupPayload decodeBackup(String source) {
 
 Map<String, dynamic> _workoutToJson(WorkoutBackup workout) {
   return <String, dynamic>{
+    if (workout.projectChecks.isNotEmpty)
+      'projectChecks': workout.projectChecks,
+    if (workout.projects != null) 'projects': workout.projects,
     if (workout.binding != null) 'binding': workout.binding,
     if (workout.schedules.isNotEmpty) 'schedules': workout.schedules,
     if (workout.restDays.isNotEmpty) 'restDays': workout.restDays,
@@ -186,6 +197,37 @@ Map<String, dynamic> _workoutToJson(WorkoutBackup workout) {
 /// 校验并保留引用完整的健身数据，缺少打卡项或父级的行会被丢弃。
 WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
   if (raw is! Map) return const WorkoutBackup();
+  final rawProjects = _asList(raw['projects']);
+  final projects = rawProjects == null ? null : <Map<String, dynamic>>[];
+  final projectIds = <String>{};
+  final projectKeys = <String>{};
+  for (final row in rawProjects ?? const []) {
+    if (row is! Map) continue;
+    final id = _asString(row['id']);
+    final name = _asString(row['name'])?.trim();
+    final mode = _asString(row['mode']);
+    final unit = mode == 'weight' ? (_asString(row['unit']) ?? 'kg') : null;
+    if (id == null ||
+        id.isEmpty ||
+        name == null ||
+        name.isEmpty ||
+        name.length > 30 ||
+        !{'weight', 'reps', 'time', 'cardio'}.contains(mode) ||
+        (unit != null && !{'kg', 'kg/只', 'kg/合计'}.contains(unit)) ||
+        projectIds.contains(id) ||
+        projectKeys.contains('$name|$mode|$unit')) {
+      continue;
+    }
+    projectIds.add(id);
+    projectKeys.add('$name|$mode|$unit');
+    projects!.add({
+      'id': id,
+      'name': name,
+      'mode': mode,
+      'unit': unit,
+      'sortOrder': _asInt(_value(row, ['sortOrder', 'sort_order'])) ?? 0,
+    });
+  }
 
   final bindingRaw = _value(raw, ['binding']);
   Map<String, dynamic>? binding;
@@ -435,7 +477,41 @@ WorkoutBackup _parseWorkout(dynamic raw, Set<String> habitIds) {
     });
   }
 
+  final projectChecks = <Map<String, dynamic>>[];
+  final checkedSessions = <String>{};
+  final sessionById = {for (final row in sessions) row['id']: row};
+  for (final item in _asList(raw['projectChecks']) ?? const []) {
+    if (item is! Map) continue;
+    final sessionId = _asString(_value(item, ['sessionId', 'session_id']));
+    final name = _asString(item['name'])?.trim();
+    final mode = _asString(item['mode']);
+    final unit = mode == 'weight' ? (_asString(item['unit']) ?? 'kg') : null;
+    final amount = _asInt(item['amount']);
+    if (sessionId == null ||
+        sessionById[sessionId]?['mode'] != 'quick' ||
+        checkedSessions.contains(sessionId) ||
+        name == null ||
+        name.isEmpty ||
+        name.length > 30 ||
+        amount == null ||
+        amount <= 0 ||
+        !{'weight', 'reps', 'time', 'cardio'}.contains(mode) ||
+        (unit != null && !{'kg', 'kg/只', 'kg/合计'}.contains(unit))) {
+      continue;
+    }
+    checkedSessions.add(sessionId);
+    projectChecks.add({
+      'sessionId': sessionId,
+      'name': name,
+      'mode': mode,
+      'unit': unit,
+      'amount': amount,
+    });
+  }
+
   return WorkoutBackup(
+    projectChecks: projectChecks,
+    projects: projects,
     binding: binding,
     schedules: schedules,
     restDays: restDays,

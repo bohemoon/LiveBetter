@@ -68,7 +68,7 @@ void main() {
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
-  test('v1 → v2 迁移后数据完整且新增列取默认值', () async {
+  test('v1 → v5 迁移后数据完整且新增列取默认值', () async {
     final raw = sqlite3.open(dbFile.path);
     raw.execute(_v1Schema);
     raw.execute('PRAGMA user_version = 1');
@@ -104,10 +104,7 @@ void main() {
 
     final habits = await db.habitDao.getAll();
     expect(habits.length, 2);
-    expect(
-      habits.firstWhere((row) => row.id == 'sleep_early').name,
-      '早睡',
-    );
+    expect(habits.firstWhere((row) => row.id == 'sleep_early').name, '早睡');
 
     final records = await db.recordDao.all();
     expect(records.length, 2);
@@ -128,10 +125,10 @@ void main() {
         .customSelect('PRAGMA user_version')
         .map((row) => row.read<int>('user_version'))
         .getSingle();
-    expect(version, 3);
+    expect(version, 5);
   });
 
-  test('全新安装直接建立 v3 结构并写入默认数据', () async {
+  test('全新安装直接建立 v5 结构并写入默认数据', () async {
     final db = AppDatabase(NativeDatabase(dbFile));
     addTearDown(db.close);
 

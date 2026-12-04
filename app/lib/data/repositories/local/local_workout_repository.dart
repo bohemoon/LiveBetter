@@ -17,6 +17,315 @@ class LocalWorkoutRepository implements WorkoutRepository {
       '${prefix}_${DateTime.now().microsecondsSinceEpoch}_${_seq++}';
 
   @override
+  Stream<List<WorkoutProjectRow>> watchProjects() =>
+      (_db.select(_db.workoutProjects)..orderBy([
+            (row) => OrderingTerm.asc(row.sortOrder),
+            (row) => OrderingTerm.asc(row.id),
+          ]))
+          .watch();
+
+  @override
+  Future<String> saveProject({
+    String? id,
+    required String name,
+    required WorkoutExerciseMode mode,
+    String? unit,
+  }) => _db.transaction(() async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.length > 30) {
+      throw ArgumentError('请填写 1–30 字的项目名称');
+    }
+    final normalizedUnit = mode == WorkoutExerciseMode.weight
+        ? (unit ?? 'kg')
+        : null;
+    if (normalizedUnit != null &&
+        !{'kg', 'kg/只', 'kg/合计'}.contains(normalizedUnit)) {
+      throw ArgumentError('不支持的重量口径');
+    }
+    final existing = await _db.select(_db.workoutProjects).get();
+    if (existing.any(
+      (row) =>
+          row.id != id &&
+          row.name == trimmed &&
+          row.mode == mode.value &&
+          row.unit == normalizedUnit,
+    )) {
+      throw ArgumentError('已有相同名称与记录方式的运动项目');
+    }
+    if (id != null && !existing.any((row) => row.id == id)) {
+      throw StateError('项目已不存在');
+    }
+    final key = id ?? _id('project');
+    final order = id == null
+        ? existing.fold<int>(
+                -1,
+                (value, row) => row.sortOrder > value ? row.sortOrder : value,
+              ) +
+              1
+        : existing.firstWhere((row) => row.id == id).sortOrder;
+    await _db
+        .into(_db.workoutProjects)
+        .insertOnConflictUpdate(
+          WorkoutProjectsCompanion.insert(
+            id: key,
+            name: trimmed,
+            mode: mode.value,
+            unit: Value(normalizedUnit),
+            sortOrder: Value(order),
+          ),
+        );
+    return key;
+  });
+
+  @override
+  Future<void> deleteProject(String id) async {
+    await (_db.delete(
+      _db.workoutProjects,
+    )..where((row) => row.id.equals(id))).go();
+  }
+
+  @override
+  Stream<List<WorkoutSessionRow>> watchAllSessions() =>
+      (_db.select(_db.workoutSessions)..orderBy([
+            (row) => OrderingTerm.desc(row.date),
+            (row) => OrderingTerm.desc(row.createdAt),
+          ]))
+          .watch();
+
+  @override
+  Future<String> incrementProjectCompletion({
+    required String habitId,
+    required String date,
+    required String projectId,
+  }) => _db.transaction(() async {
+    if (!isValidYmd(date)) throw ArgumentError('日期不正确');
+    if ((await binding())?.habitId != habitId) throw StateError('请先启用此项目的训练记录');
+    final project = await (_db.select(
+      _db.workoutProjects,
+    )..where((row) => row.id.equals(projectId))).getSingleOrNull();
+    if (project == null) throw StateError('运动项目已不存在');
+    final key = workoutExerciseKey(
+      project.name,
+      WorkoutExerciseMode.parse(project.mode),
+      project.unit,
+    );
+    final existing = await _db
+        .customSelect(
+          '''
+      SELECT c.session_id, c.amount FROM workout_project_checks c
+      JOIN workout_sessions w ON w.id = c.session_id
+      WHERE w.habit_id = ? AND w.date = ? AND w.status = 'done' AND w.mode = 'quick'
+        AND c.name = ? AND c.mode = ?
+        AND CASE WHEN c.mode = 'weight' THEN COALESCE(c.unit, 'kg') ELSE COALESCE(c.unit, '') END = ?
+      ORDER BY w.created_at DESC LIMIT 1
+    ''',
+          variables: [
+            Variable(habitId),
+            Variable(date),
+            Variable(key.name),
+            Variable(key.mode.value),
+            Variable(key.unit ?? ''),
+          ],
+        )
+        .getSingleOrNull();
+    if (existing != null) {
+      final id = existing.read<String>('session_id');
+      final amount = existing.read<int>('amount') + 1;
+      await (_db.update(_db.workoutProjectChecks)
+            ..where((row) => row.sessionId.equals(id)))
+          .write(WorkoutProjectChecksCompanion(amount: Value(amount)));
+      await _updateCounterNote(id, amount);
+      await _syncDay(habitId, date);
+      return id;
+    }
+    final id = await saveSession(
+      WorkoutSessionDraft(
+        habitId: habitId,
+        date: date,
+        name: project.name,
+        mode: 'quick',
+        status: 'done',
+        note: '快捷完成1次',
+      ),
+      complete: true,
+    );
+    await _db
+        .into(_db.workoutProjectChecks)
+        .insert(
+          WorkoutProjectChecksCompanion.insert(
+            sessionId: id,
+            name: project.name,
+            mode: project.mode,
+            unit: Value(project.unit),
+            amount: 1,
+          ),
+        );
+    return id;
+  });
+
+  Future<void> _updateCounterNote(String id, int amount) async {
+    await (_db.update(
+      _db.workoutSessions,
+    )..where((row) => row.id.equals(id))).write(
+      WorkoutSessionsCompanion(
+        note: Value('快捷完成$amount次'),
+        updatedAt: Value(nowIso()),
+      ),
+    );
+  }
+
+  @override
+  Future<void> undoProjectCompletion(String sessionId) =>
+      _db.transaction(() async {
+        final row = await (_db.select(
+          _db.workoutProjectChecks,
+        )..where((row) => row.sessionId.equals(sessionId))).getSingleOrNull();
+        if (row == null) return;
+        if (row.amount == 1) {
+          await deleteSession(sessionId);
+        } else {
+          await (_db.update(
+            _db.workoutProjectChecks,
+          )..where((row) => row.sessionId.equals(sessionId))).write(
+            WorkoutProjectChecksCompanion(amount: Value(row.amount - 1)),
+          );
+          await _updateCounterNote(sessionId, row.amount - 1);
+        }
+      });
+
+  @override
+  Stream<Map<WorkoutExerciseKey, WorkoutProjectProgress>> watchProjectProgress(
+    String habitId,
+    String date,
+  ) => _db
+      .customSelect(
+        '''
+      SELECT name, mode, unit_key,
+        SUM(planned_sets) AS planned_sets, SUM(completed_sets) AS completed_sets,
+        SUM(planned_reps) AS planned_reps, SUM(completed_reps) AS completed_reps
+      FROM (
+        SELECT e.name AS name, e.mode AS mode,
+          CASE WHEN e.mode = 'weight' THEN COALESCE(e.unit, 'kg') ELSE COALESCE(e.unit, '') END AS unit_key,
+          COUNT(s.id) AS planned_sets,
+          SUM(CASE WHEN s.completed = 1 THEN 1 ELSE 0 END) AS completed_sets,
+          SUM(COALESCE(s.reps, 0)) AS planned_reps,
+          SUM(CASE WHEN s.completed = 1 THEN COALESCE(s.reps, 0) ELSE 0 END) AS completed_reps
+        FROM workout_sessions w
+        JOIN workout_exercises e ON e.session_id = w.id
+        JOIN workout_sets s ON s.exercise_id = e.id
+        WHERE w.habit_id = ? AND w.date = ? AND w.mode = 'detail' AND w.status IN ('draft', 'done')
+        GROUP BY e.name, e.mode, unit_key
+        UNION ALL
+        SELECT c.name, c.mode,
+          CASE WHEN c.mode = 'weight' THEN COALESCE(c.unit, 'kg') ELSE COALESCE(c.unit, '') END,
+          0, CASE WHEN c.mode IN ('weight', 'reps') THEN 0 ELSE c.amount END,
+          0, CASE WHEN c.mode IN ('weight', 'reps') THEN c.amount ELSE 0 END
+        FROM workout_project_checks c JOIN workout_sessions w ON w.id = c.session_id
+        WHERE w.habit_id = ? AND w.date = ? AND w.status = 'done'
+      ) GROUP BY name, mode, unit_key
+    ''',
+        variables: [
+          Variable(habitId),
+          Variable(date),
+          Variable(habitId),
+          Variable(date),
+        ],
+        readsFrom: {
+          _db.workoutSessions,
+          _db.workoutExercises,
+          _db.workoutSets,
+          _db.workoutProjectChecks,
+        },
+      )
+      .watch()
+      .map(
+        (rows) => {
+          for (final row in rows)
+            workoutExerciseKey(
+              row.read<String>('name'),
+              WorkoutExerciseMode.parse(row.read<String>('mode')),
+              row.read<String>('unit_key').isEmpty
+                  ? null
+                  : row.read<String>('unit_key'),
+            ): WorkoutProjectProgress(
+              plannedSets: row.read<int>('planned_sets'),
+              completedSets: row.read<int>('completed_sets'),
+              plannedRepetitions: row.read<int>('planned_reps'),
+              completedRepetitions: row.read<int>('completed_reps'),
+            ),
+        },
+      );
+
+  @override
+  Future<String?> findProjectSession(
+    String habitId,
+    String date,
+    WorkoutExerciseKey project,
+  ) async {
+    final row = await _db
+        .customSelect(
+          '''
+      SELECT w.id FROM workout_sessions w
+      LEFT JOIN workout_exercises e ON e.session_id = w.id
+      LEFT JOIN workout_project_checks c ON c.session_id = w.id
+      WHERE w.habit_id = ? AND w.date = ? AND w.status IN ('draft', 'done')
+        AND ((w.mode = 'detail' AND e.name = ? AND e.mode = ?
+          AND CASE WHEN e.mode = 'weight' THEN COALESCE(e.unit, 'kg') ELSE COALESCE(e.unit, '') END = ?)
+        OR (w.mode = 'quick' AND c.name = ? AND c.mode = ?
+          AND CASE WHEN c.mode = 'weight' THEN COALESCE(c.unit, 'kg') ELSE COALESCE(c.unit, '') END = ?))
+      ORDER BY CASE WHEN w.status = 'draft' THEN 0 ELSE 1 END,
+        CASE WHEN w.mode = 'detail' THEN 0 ELSE 1 END, w.created_at DESC LIMIT 1
+    ''',
+          variables: [
+            Variable(habitId),
+            Variable(date),
+            Variable(project.name),
+            Variable(project.mode.value),
+            Variable(project.unit ?? ''),
+            Variable(project.name),
+            Variable(project.mode.value),
+            Variable(project.unit ?? ''),
+          ],
+        )
+        .getSingleOrNull();
+    return row?.read<String>('id');
+  }
+
+  @override
+  Stream<List<WorkoutResult>> watchResults() => _db
+      .customSelect(
+        '''
+    SELECT w.id AS session_id, w.habit_id, w.date, e.name, e.mode, e.unit,
+      s.weight, s.reps, s.duration_seconds, s.distance_meters
+    FROM workout_sessions w
+    JOIN workout_exercises e ON e.session_id = w.id
+    JOIN workout_sets s ON s.exercise_id = e.id
+    WHERE w.status = 'done' AND s.completed = 1
+    ORDER BY w.date DESC, w.created_at DESC, e.sort_order, s.sort_order
+  ''',
+        readsFrom: {_db.workoutSessions, _db.workoutExercises, _db.workoutSets},
+      )
+      .watch()
+      .map(
+        (rows) => rows
+            .map(
+              (row) => WorkoutResult(
+                sessionId: row.read<String>('session_id'),
+                habitId: row.read<String>('habit_id'),
+                date: row.read<String>('date'),
+                name: row.read<String>('name'),
+                mode: WorkoutExerciseMode.parse(row.read<String>('mode')),
+                unit: row.readNullable<String>('unit'),
+                weight: row.readNullable<double>('weight'),
+                reps: row.readNullable<int>('reps'),
+                durationSeconds: row.readNullable<int>('duration_seconds'),
+                distanceMeters: row.readNullable<int>('distance_meters'),
+              ),
+            )
+            .toList(),
+      );
+
+  @override
   Stream<WorkoutBindingRow?> watchBinding() {
     return (_db.select(_db.workoutBindings)..limit(1)).watchSingleOrNull();
   }

@@ -10,7 +10,7 @@ import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/toast.dart';
 import 'workout_providers.dart';
 
-/// 训练模板列表：使用、重命名、删除。
+/// 训练计划列表：使用、重命名、删除。
 class WorkoutTemplatesPage extends ConsumerWidget {
   const WorkoutTemplatesPage({super.key, required this.habitId});
 
@@ -24,13 +24,13 @@ class WorkoutTemplatesPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: const Text('训练模板'),
+        title: const Text('训练计划'),
         actions: [
           IconButton(
-            tooltip: '新建模板',
+            tooltip: '新建计划',
             icon: const Icon(Icons.add),
             onPressed: () =>
-                context.push('/today/habit/$habitId/workout/templates/edit'),
+                context.push('/today/habit/$habitId/workout/plans/edit'),
           ),
         ],
       ),
@@ -38,26 +38,50 @@ class WorkoutTemplatesPage extends ConsumerWidget {
         loading: () =>
             const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (error, _) =>
-            Center(child: Text('模板读取失败', style: theme.textTheme.bodySmall)),
+            Center(child: Text('计划读取失败', style: theme.textTheme.bodySmall)),
         data: (templates) {
-          if (templates.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  '还没有模板。\n可以把一次训练保存为模板，也可以从空白新建。',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(height: 1.6),
-                ),
-              ),
-            );
-          }
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-            itemCount: templates.length,
+            itemCount: templates.length + 1,
             separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) {
-              final template = templates[index];
+              if (index == 0) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppCard(
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.calendar_month_outlined),
+                        title: const Text('训练日安排'),
+                        subtitle: const Text('自由训练、每周训练日与休息日'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push(
+                          '/today/habit/$habitId/workout/schedule',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text('我的训练计划', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    Text(
+                      '为每次训练组合运动项目，设定目标组数、次数与重量。',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (templates.isEmpty) ...[
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: () => context.push(
+                          '/today/habit/$habitId/workout/plans/edit',
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: const Text('定制第一个计划'),
+                      ),
+                    ],
+                  ],
+                );
+              }
+              final template = templates[index - 1];
               return AppCard(
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -65,7 +89,7 @@ class WorkoutTemplatesPage extends ConsumerWidget {
                     template.name,
                     style: theme.textTheme.titleMedium,
                   ),
-                  subtitle: Text('点击使用模板', style: theme.textTheme.bodySmall),
+                  subtitle: Text('点击使用计划', style: theme.textTheme.bodySmall),
                   trailing: PopupMenuButton<String>(
                     onSelected: (value) =>
                         _handle(context, ref, value, template),
@@ -94,7 +118,7 @@ class WorkoutTemplatesPage extends ConsumerWidget {
   ) async {
     if (action == 'edit') {
       context.push(
-        '/today/habit/$habitId/workout/templates/edit?template=${template.id}',
+        '/today/habit/$habitId/workout/plans/edit?template=${template.id}',
       );
     } else if (action == 'rename') {
       await _rename(context, ref, template);
@@ -130,12 +154,12 @@ class WorkoutTemplatesPage extends ConsumerWidget {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('重命名模板'),
+        title: const Text('重命名计划'),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 20,
-          decoration: const InputDecoration(labelText: '模板名称'),
+          decoration: const InputDecoration(labelText: '计划名称'),
         ),
         actions: [
           TextButton(
@@ -164,7 +188,7 @@ class WorkoutTemplatesPage extends ConsumerWidget {
             exercises: draft.exercises,
           ),
         );
-    if (context.mounted) Toast.show(context, '模板已重命名');
+    if (context.mounted) Toast.show(context, '计划已重命名');
   }
 
   Future<void> _delete(
@@ -175,8 +199,8 @@ class WorkoutTemplatesPage extends ConsumerWidget {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('删除模板「${template.name}」？'),
-        content: const Text('只删除模板，不影响已经保存的训练记录。'),
+        title: Text('删除计划「${template.name}」？'),
+        content: const Text('只删除计划，不影响已经保存的训练记录。'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -191,6 +215,6 @@ class WorkoutTemplatesPage extends ConsumerWidget {
     );
     if (confirm != true) return;
     await ref.read(workoutRepositoryProvider).deleteTemplate(template.id);
-    if (context.mounted) Toast.show(context, '模板已删除');
+    if (context.mounted) Toast.show(context, '计划已删除');
   }
 }

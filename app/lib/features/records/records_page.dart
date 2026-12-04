@@ -7,8 +7,10 @@ import '../../core/date_utils.dart';
 import '../../core/providers.dart';
 import '../../domain/stats/records_stats.dart';
 import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/segmented_control.dart';
 import '../today/today_providers.dart';
 import 'records_providers.dart';
+import 'workout_records_view.dart';
 
 /// 记录页：本周稳定度、月度小结、月历色阶与鼓励文案。
 class RecordsPage extends ConsumerWidget {
@@ -17,6 +19,7 @@ class RecordsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final habits = ref.watch(habitsProvider);
+    final section = ref.watch(recordsSectionProvider);
     return Scaffold(
       body: SafeArea(
         child: habits.when(
@@ -30,18 +33,34 @@ class RecordsPage extends ConsumerWidget {
           ),
           data: (_) => ListView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: const [
-              _PageHead(),
-              SizedBox(height: 20),
-              _StabilityCard(),
-              SizedBox(height: 16),
-              _MonthSummaryCard(),
-              SizedBox(height: 16),
-              _CalendarCard(),
-              SizedBox(height: 16),
-              _CheerCard(),
-              SizedBox(height: 12),
-              _Hint(),
+            children: [
+              const _PageHead(),
+              const SizedBox(height: 16),
+              SegmentedControl<RecordsSection>(
+                value: section,
+                options: const [
+                  SegmentedOption(value: RecordsSection.health, label: '维持健康'),
+                  SegmentedOption(
+                    value: RecordsSection.strength,
+                    label: '变得更强',
+                  ),
+                ],
+                onChanged: (value) =>
+                    ref.read(recordsSectionProvider.notifier).state = value,
+              ),
+              const SizedBox(height: 16),
+              if (section == RecordsSection.health) ...const [
+                _StabilityCard(),
+                SizedBox(height: 16),
+                _MonthSummaryCard(),
+                SizedBox(height: 16),
+                _CalendarCard(),
+                SizedBox(height: 16),
+                _CheerCard(),
+                SizedBox(height: 12),
+                _Hint(),
+              ] else
+                const WorkoutRecordsView(),
             ],
           ),
         ),
@@ -63,7 +82,7 @@ class _PageHead extends StatelessWidget {
         const SizedBox(height: 6),
         Text('记录', style: theme.textTheme.headlineSmall),
         const SizedBox(height: 6),
-        Text('颜色越深，当天坚持的项目越多', style: theme.textTheme.bodySmall),
+        Text('照顾日常，也看见自己的训练积累', style: theme.textTheme.bodySmall),
       ],
     );
   }
@@ -95,7 +114,9 @@ class _StabilityCard extends ConsumerWidget {
                 ),
                 child: Text(
                   data.label,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.primary),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.primary,
+                  ),
                 ),
               ),
             ],
@@ -112,12 +133,15 @@ class _StabilityCard extends ConsumerWidget {
                 gridData: const FlGridData(show: false),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
-                  leftTitles:
-                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  topTitles:
-                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                  rightTitles:
-                      const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  leftTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
@@ -144,7 +168,9 @@ class _StabilityCard extends ConsumerWidget {
                       x: i,
                       barRods: [
                         BarChartRodData(
-                          toY: data.days[i].ratio < 0.08 ? 0.08 : data.days[i].ratio,
+                          toY: data.days[i].ratio < 0.08
+                              ? 0.08
+                              : data.days[i].ratio,
                           width: 10,
                           color: scheme.primary,
                           borderRadius: BorderRadius.circular(5),
@@ -230,9 +256,7 @@ class _CalendarCard extends ConsumerWidget {
     final currentMonth = DateTime(now.year, now.month);
     final canGoNext = month.isBefore(currentMonth);
 
-    final progressByDate = {
-      for (final day in summary.days) day.date: day,
-    };
+    final progressByDate = {for (final day in summary.days) day.date: day};
     final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
     final offset = DateTime(month.year, month.month, 1).weekday - 1;
 
@@ -243,8 +267,8 @@ class _CalendarCard extends ConsumerWidget {
           day: day,
           date: formatYmd(DateTime(month.year, month.month, day)),
           today: today,
-          progress: progressByDate[
-              formatYmd(DateTime(month.year, month.month, day))],
+          progress:
+              progressByDate[formatYmd(DateTime(month.year, month.month, day))],
         ),
     ];
 
@@ -256,8 +280,10 @@ class _CalendarCard extends ConsumerWidget {
             children: [
               IconButton(
                 onPressed: () {
-                  ref.read(recordsMonthProvider.notifier).state =
-                      DateTime(month.year, month.month - 1);
+                  ref.read(recordsMonthProvider.notifier).state = DateTime(
+                    month.year,
+                    month.month - 1,
+                  );
                 },
                 icon: const Icon(Icons.chevron_left),
                 visualDensity: VisualDensity.compact,
@@ -439,11 +465,20 @@ String _weekdayLabel(String date) {
 Color _levelColor(int level, ColorScheme scheme) {
   switch (level) {
     case 1:
-      return Color.alphaBlend(scheme.primary.withValues(alpha: 0.12), Colors.white);
+      return Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.12),
+        Colors.white,
+      );
     case 2:
-      return Color.alphaBlend(scheme.primary.withValues(alpha: 0.26), Colors.white);
+      return Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.26),
+        Colors.white,
+      );
     case 3:
-      return Color.alphaBlend(scheme.primary.withValues(alpha: 0.46), Colors.white);
+      return Color.alphaBlend(
+        scheme.primary.withValues(alpha: 0.46),
+        Colors.white,
+      );
     case 4:
       return scheme.primary;
     default:

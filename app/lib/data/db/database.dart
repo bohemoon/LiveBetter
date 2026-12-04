@@ -25,6 +25,8 @@ part 'database.g.dart';
     WorkoutTemplates,
     WorkoutTemplateExercises,
     WorkoutTemplateSets,
+    WorkoutProjects,
+    WorkoutProjectChecks,
   ],
   daos: [HabitDao, RecordDao, SettingsDao],
 )
@@ -35,7 +37,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.open() : super(openAppConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration {
@@ -45,13 +47,10 @@ class AppDatabase extends _$AppDatabase {
         await seedDefaults();
       },
       onUpgrade: (m, from, to) async {
+        await _backupBeforeMigration(from);
         if (from < 3) {
-          await _backupBeforeMigration(from);
           if (from < 2) {
-            await m.addColumn(
-              appSettings,
-              appSettings.periodicReminderEnabled,
-            );
+            await m.addColumn(appSettings, appSettings.periodicReminderEnabled);
           }
           await m.createTable(workoutBindings);
           await m.createTable(workoutSchedules);
@@ -62,6 +61,13 @@ class AppDatabase extends _$AppDatabase {
           await m.createTable(workoutTemplates);
           await m.createTable(workoutTemplateExercises);
           await m.createTable(workoutTemplateSets);
+        }
+        if (from < 4) {
+          await m.createTable(workoutProjects);
+          await seedWorkoutProjects();
+        }
+        if (from < 5) {
+          await m.createTable(workoutProjectChecks);
         }
       },
       beforeOpen: (details) async {
@@ -75,12 +81,42 @@ class AppDatabase extends _$AppDatabase {
     try {
       final habitRows = await customSelect('SELECT * FROM habits').get();
       final recordRows = await customSelect('SELECT * FROM records').get();
-      final settingRows = await customSelect('SELECT * FROM app_settings').get();
+      final settingRows = await customSelect('SELECT * FROM app_settings')
+          .get();
+      final workout = <String, dynamic>{};
+      if (fromVersion >= 3) {
+        for (final entry in {
+          'schedules': 'workout_schedules',
+          'restDays': 'workout_rest_days',
+          'sessions': 'workout_sessions',
+          'exercises': 'workout_exercises',
+          'sets': 'workout_sets',
+          'templates': 'workout_templates',
+          'templateExercises': 'workout_template_exercises',
+          'templateSets': 'workout_template_sets',
+          if (fromVersion >= 4) 'projects': 'workout_projects',
+          if (fromVersion >= 5) 'projectChecks': 'workout_project_checks',
+        }.entries) {
+          workout[entry.key] = (await customSelect(
+            'SELECT * FROM ${entry.value}',
+          ).get()).map((row) => Map<String, dynamic>.from(row.data)).toList();
+        }
+        final bindings = await customSelect('SELECT * FROM workout_bindings')
+            .get();
+        if (bindings.isNotEmpty) workout['binding'] = bindings.first.data;
+      }
       await writePreMigrationBackup(
         fromVersion: fromVersion,
         data: <String, dynamic>{
           'format': 'livebetter',
-          'version': 1,
+          'version': fromVersion >= 5
+              ? 5
+              : fromVersion >= 4
+              ? 4
+              : fromVersion >= 3
+              ? 3
+              : 1,
+          if (workout.isNotEmpty) 'workout': workout,
           'exportedAt': DateTime.now().toUtc().toIso8601String(),
           'habits': habitRows
               .map((row) => Map<String, dynamic>.from(row.data))
@@ -156,6 +192,29 @@ class AppDatabase extends _$AppDatabase {
       ]);
       batch.insert(appSettings, AppSettingsCompanion.insert());
     });
+    await seedWorkoutProjects();
+  }
+
+  Future<void> seedWorkoutProjects() async {
+    const presets = [
+      ('bench_press', '卧推', 'weight', 'kg/合计'),
+      ('squat', '深蹲', 'weight', 'kg/合计'),
+      ('push_up', '俯卧撑', 'reps', null),
+      ('plank', '平板支撑', 'time', null),
+      ('running', '跑步', 'cardio', null),
+      ('cycling', '骑行', 'cardio', null),
+    ];
+    for (var i = 0; i < presets.length; i++) {
+      final row = presets[i];
+      await into(workoutProjects).insert(
+        WorkoutProjectsCompanion.insert(
+          id: row.$1,
+          name: row.$2,
+          mode: row.$3,
+          unit: Value(row.$4),
+          sortOrder: Value(i),
+        ),
+      );
+    }
   }
 }
-

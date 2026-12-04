@@ -9,9 +9,10 @@ import '../../domain/stats/habit_stats.dart';
 import '../../domain/workout/workout_rules.dart';
 import '../../shared/widgets/app_bottom_sheet.dart';
 import '../../shared/widgets/app_card.dart';
-import '../../shared/widgets/habit_background_card.dart';
 import '../../shared/widgets/toast.dart';
 import '../workout/workout_providers.dart';
+import '../workout/workout_home_page.dart';
+import 'habit_settings_page.dart';
 import 'today_providers.dart';
 
 /// 打卡项详情：四种类型的打卡 / 撤销入口与统计。
@@ -37,8 +38,14 @@ class HabitDetailPage extends ConsumerWidget {
     final boundWorkout = ref.watch(workoutBindingOfProvider(habitId)) != null;
     final theme = Theme.of(context);
 
+    if (boundWorkout) return WorkoutHomePage(habitId: habitId);
+
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: Text(habit.name)),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Text(habit.name),
+        actions: [HabitSettingsButton(habitId: habitId)],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
@@ -47,13 +54,8 @@ class HabitDetailPage extends ConsumerWidget {
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
-          if (boundWorkout && habit.type == HabitType.active)
-            _WorkoutStatsCard(habitId: habit.id)
-          else
-            _StatsCard(habit: habit, stats: stats),
-          const SizedBox(height: 12),
-          HabitBackgroundCard(habit: habit),
-          if (canBindWorkout(habit) || boundWorkout) ...[
+          _StatsCard(habit: habit, stats: stats),
+          if (canBindWorkout(habit)) ...[
             const SizedBox(height: 8),
             _WorkoutEntryCard(habitId: habit.id),
           ],
@@ -69,39 +71,13 @@ class HabitDetailPage extends ConsumerWidget {
           Text('今日', style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           AppCard(
-            child: boundWorkout && habit.type == HabitType.active
-                ? _WorkoutTodayHint(habitId: habit.id)
-                : switch (habit.type) {
-                    HabitType.active => _ActiveActions(habit: habit),
-                    HabitType.passive => _PassiveActions(habit: habit),
-                    HabitType.meter => _MeterActions(habit: habit),
-                    HabitType.periodic => _PeriodicActions(habit: habit),
-                  },
+            child: switch (habit.type) {
+              HabitType.active => _ActiveActions(habit: habit),
+              HabitType.passive => _PassiveActions(habit: habit),
+              HabitType.meter => _MeterActions(habit: habit),
+              HabitType.periodic => _PeriodicActions(habit: habit),
+            },
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 绑定健身模块后的统计卡片：展示实际训练，而不是每日连续。
-class _WorkoutStatsCard extends ConsumerWidget {
-  const _WorkoutStatsCard({required this.habitId});
-
-  final String habitId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final days = ref.watch(weekTrainingDaysProvider(habitId));
-    final today = ref.watch(todayWorkoutSessionsProvider(habitId));
-    final done = today.where((row) => row.status == 'done').length;
-    return AppCard(
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          _StatItem(label: '本周训练', value: '$days 天'),
-          _StatItem(label: '今日场次', value: '$done 次'),
-          _StatItem(label: '今日状态', value: done > 0 ? '已训练' : '待记录'),
         ],
       ),
     );
@@ -147,36 +123,6 @@ class _WorkoutEntryCard extends ConsumerWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 已绑定健身模块时，普通打卡由训练记录接管。
-class _WorkoutTodayHint extends ConsumerWidget {
-  const _WorkoutTodayHint({required this.habitId});
-
-  final String habitId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final today = ref.watch(todayWorkoutSessionsProvider(habitId));
-    final done = today.where((row) => row.status == 'done').toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          done.isEmpty
-              ? '还没有训练记录。完成一次训练或快捷记录后，当天打卡会自动完成。'
-              : '今天已记录 ${done.length} 次训练，打卡已完成。',
-          style: theme.textTheme.bodyMedium?.copyWith(height: 1.6),
-        ),
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: () => context.push('/today/habit/$habitId/workout'),
-          child: Text(done.isEmpty ? '去记录训练' : '查看今日训练'),
-        ),
-      ],
     );
   }
 }

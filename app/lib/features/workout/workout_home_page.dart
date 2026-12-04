@@ -12,6 +12,8 @@ import '../../shared/widgets/app_bottom_sheet.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/toast.dart';
 import '../today/today_providers.dart';
+import '../today/habit_settings_page.dart';
+import 'workout_project_sheet.dart';
 import 'workout_providers.dart';
 
 /// 健身详情：今日概况、场次列表与二级入口。
@@ -35,7 +37,11 @@ class WorkoutHomePage extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(titleSpacing: 0, title: const Text('健身记录')),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Text(habit.name),
+        actions: [HabitSettingsButton(habitId: habitId)],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
@@ -182,21 +188,25 @@ class _WorkoutDashboard extends ConsumerWidget {
               ],
               if (participation != null && participation.isFreeMode) ...[
                 const SizedBox(height: 6),
-                Text(
-                  '自由记录不参与全局每日完成率，详情只展示实际训练天数。',
-                  style: theme.textTheme.bodySmall,
-                ),
+                Text('按自己的节奏训练，在记录页回顾每一次积累。', style: theme.textTheme.bodySmall),
               ],
             ],
           ),
         ),
         const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => _startTraining(context, ref),
-          icon: const Icon(Icons.play_arrow, size: 18),
-          label: const Text('开始训练'),
+        AppCard(
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.calendar_month_outlined),
+            title: const Text('训练计划'),
+            subtitle: const Text('定制动作、目标组数与训练日安排'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/today/habit/$habitId/workout/plans'),
+          ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
+        _ProjectList(habitId: habitId),
+        const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: () => _quickRecord(context, ref),
           icon: const Icon(Icons.check, size: 18),
@@ -236,54 +246,8 @@ class _WorkoutDashboard extends ConsumerWidget {
                 onTap: () =>
                     context.push('/today/habit/$habitId/workout/history'),
               ),
-              const Divider(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.list_alt_outlined, size: 20),
-                title: const Text('训练模板'),
-                trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () =>
-                    context.push('/today/habit/$habitId/workout/templates'),
-              ),
-              const Divider(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.calendar_month_outlined, size: 20),
-                title: const Text('训练安排'),
-                subtitle: Text(
-                  participation?.isFreeMode == true ? '自由记录' : '按星期安排',
-                ),
-                trailing: const Icon(Icons.chevron_right, size: 20),
-                onTap: () =>
-                    context.push('/today/habit/$habitId/workout/schedule'),
-              ),
             ],
           ),
-        ),
-        TextButton(
-          onPressed: () async {
-            final confirm = await showDialog<bool>(
-              context: context,
-              builder: (ctx) => AlertDialog(
-                title: const Text('停用详细训练记录？'),
-                content: const Text('今天起恢复普通打卡。历史训练和以前的休息安排仍会保留。'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(ctx).pop(false),
-                    child: const Text('取消'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.of(ctx).pop(true),
-                    child: const Text('确认停用'),
-                  ),
-                ],
-              ),
-            );
-            if (confirm == true) {
-              await ref.read(workoutRepositoryProvider).unbind();
-            }
-          },
-          child: const Text('停用详细训练记录'),
         ),
       ],
     );
@@ -296,23 +260,6 @@ class _WorkoutDashboard extends ConsumerWidget {
     if (detail > 0) parts.add('$detail 次详细记录');
     if (quick > 0) parts.add('$quick 次简要记录');
     return parts.join(' · ');
-  }
-
-  Future<void> _startTraining(BuildContext context, WidgetRef ref) async {
-    final repository = ref.read(workoutRepositoryProvider);
-    final id = await repository.saveSession(
-      WorkoutSessionDraft(
-        habitId: habitId,
-        date: todayYmd(),
-        name: '训练',
-        mode: 'detail',
-        status: 'draft',
-        startedAt: DateTime.now().toIso8601String(),
-      ),
-      complete: false,
-    );
-    if (!context.mounted) return;
-    context.push('/today/habit/$habitId/workout/edit?session=$id');
   }
 
   Future<void> _quickRecord(BuildContext context, WidgetRef ref) async {
@@ -348,6 +295,263 @@ class _WorkoutDashboard extends ConsumerWidget {
     }
     await repository.setRestDay(habitId: habitId, date: date, note: '临时休息');
     if (context.mounted) Toast.show(context, '今天已调整为休息，不生成训练完成');
+  }
+}
+
+class _ProjectList extends ConsumerStatefulWidget {
+  const _ProjectList({required this.habitId});
+  final String habitId;
+
+  @override
+  ConsumerState<_ProjectList> createState() => _ProjectListState();
+}
+
+class _ProjectListState extends ConsumerState<_ProjectList> {
+  String get habitId => widget.habitId;
+  bool _opening = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text('运动项目', style: Theme.of(context).textTheme.titleMedium),
+          ),
+          TextButton.icon(
+            onPressed: () => editWorkoutProject(context),
+            icon: const Icon(Icons.add, size: 18),
+            label: const Text('添加项目'),
+          ),
+        ],
+      ),
+      Text(
+        '点击项目记录今天的运动，也可以按训练计划进行。',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+      ref
+          .watch(workoutProjectsProvider)
+          .when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, _) => const Text('运动项目读取失败，请稍后重试'),
+            data: (projects) => projects.isEmpty
+                ? const AppCard(child: Text('还没有运动项目，点击“添加项目”创建自己的列表。'))
+                : AppCard(
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < projects.length; i++) ...[
+                          if (i > 0) const Divider(height: 1),
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            minLeadingWidth: 24,
+                            horizontalTitleGap: 8,
+                            leading: Icon(switch (WorkoutExerciseMode.parse(
+                              projects[i].mode,
+                            )) {
+                              WorkoutExerciseMode.cardio =>
+                                Icons.directions_run,
+                              WorkoutExerciseMode.time => Icons.timer_outlined,
+                              _ => Icons.fitness_center,
+                            }),
+                            title: Text(
+                              projects[i].name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              '${WorkoutExerciseMode.parse(projects[i].mode).label}'
+                              '${projects[i].unit == null ? '' : ' · ${projects[i].unit}'}',
+                            ),
+                            onTap: _opening
+                                ? null
+                                : () => _start(context, ref, projects[i]),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _ProjectProgressLabel(
+                                  habitId: habitId,
+                                  project: projects[i],
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  width: 76,
+                                  height: 40,
+                                  child: Tooltip(
+                                    message: '完成一次${projects[i].name}',
+                                    child: FilledButton.tonal(
+                                      onPressed: () => _increment(projects[i]),
+                                      style: FilledButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                        ),
+                                        textStyle: Theme.of(context)
+                                            .textTheme
+                                            .labelMedium
+                                            ?.copyWith(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                      child: const Text('完成一次'),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+          ),
+    ],
+  );
+
+  Future<void> _increment(WorkoutProjectRow project) async {
+    final repository = ref.read(workoutRepositoryProvider);
+    final date = ref.read(todayDateProvider);
+    try {
+      final id = await repository.incrementProjectCompletion(
+        habitId: habitId,
+        date: date,
+        projectId: project.id,
+      );
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.removeCurrentSnackBar();
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('已记录一次${project.name}'),
+          duration: const Duration(seconds: 3),
+          action: SnackBarAction(
+            label: '撤销',
+            onPressed: () async {
+              try {
+                await repository.undoProjectCompletion(id);
+              } catch (_) {
+                if (mounted) Toast.show(context, '撤销未成功，请在训练记录中调整');
+              }
+            },
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) Toast.show(context, '完成记录未保存，请重试');
+    }
+  }
+
+  Future<void> _start(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutProjectRow project,
+  ) async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final mode = WorkoutExerciseMode.parse(project.mode);
+      final repository = ref.read(workoutRepositoryProvider);
+      final date = ref.read(todayDateProvider);
+      final existing = await repository.findProjectSession(
+        habitId,
+        date,
+        workoutExerciseKey(project.name, mode, project.unit),
+      );
+      if (!context.mounted) return;
+      if (existing != null) {
+        context.push('/today/habit/$habitId/workout/edit?session=$existing');
+        return;
+      }
+      final id = await ref
+          .read(workoutRepositoryProvider)
+          .saveSession(
+            WorkoutSessionDraft(
+              habitId: habitId,
+              date: date,
+              name: project.name,
+              mode: 'detail',
+              status: 'draft',
+              startedAt: DateTime.now().toIso8601String(),
+              exercises: [
+                WorkoutExerciseDraft(
+                  name: project.name,
+                  mode: mode,
+                  unit: project.unit,
+                  sets: List.generate(
+                    mode == WorkoutExerciseMode.cardio ? 1 : 3,
+                    (_) => const WorkoutSetDraft(),
+                  ),
+                ),
+              ],
+            ),
+            complete: false,
+          );
+      if (context.mounted) {
+        context.push('/today/habit/$habitId/workout/edit?session=$id');
+      }
+    } catch (_) {
+      if (context.mounted) Toast.show(context, '暂时无法打开运动记录，请重试');
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+}
+
+class _ProjectProgressLabel extends ConsumerWidget {
+  const _ProjectProgressLabel({required this.habitId, required this.project});
+  final String habitId;
+  final WorkoutProjectRow project;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(
+      workoutProjectProgressProvider((
+        habitId: habitId,
+        date: ref.watch(todayDateProvider),
+      )),
+    );
+    final key = workoutExerciseKey(
+      project.name,
+      WorkoutExerciseMode.parse(project.mode),
+      project.unit,
+    );
+    final labels =
+        (progress.valueOrNull?[key] ?? const WorkoutProjectProgress()).labels(
+          key.mode,
+        );
+    final style = Theme.of(context).textTheme.bodySmall;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Text(
+          progress.hasError
+              ? '计划暂不可用'
+              : progress.isLoading
+              ? '计划 —'
+              : labels.planned,
+          style: style,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          progress.hasError
+              ? '完成暂不可用'
+              : progress.isLoading
+              ? '完成 —'
+              : labels.completed,
+          style: style?.copyWith(
+            color: Theme.of(context).colorScheme.primary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
   }
 }
 

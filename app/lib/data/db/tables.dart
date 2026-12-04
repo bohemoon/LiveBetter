@@ -1,5 +1,32 @@
 import 'package:drift/drift.dart';
 
+/// 条目上的快捷完成计数，与简要训练场次关联，保留项目快照。
+@DataClassName('WorkoutProjectCheckRow')
+class WorkoutProjectChecks extends Table {
+  TextColumn get sessionId =>
+      text().references(WorkoutSessions, #id, onDelete: KeyAction.cascade)();
+  TextColumn get name => text()();
+  TextColumn get mode => text()();
+  TextColumn get unit => text().nullable()();
+  IntColumn get amount => integer()();
+  @override
+  Set<Column> get primaryKey => {sessionId};
+  @override
+  List<String> get customConstraints => ['CHECK (amount > 0)'];
+}
+
+/// 个人运动项目库；训练和计划保存独立快照，修改项目不改写历史。
+@DataClassName('WorkoutProjectRow')
+class WorkoutProjects extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  TextColumn get mode => text()();
+  TextColumn get unit => text().nullable()();
+  IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// 打卡项表。
 @DataClassName('HabitRow')
 class Habits extends Table {
@@ -14,7 +41,8 @@ class Habits extends Table {
   TextColumn get type => text()();
 
   /// 必选项（早睡），不可关闭。
-  IntColumn get isRequired => integer().named('required').withDefault(const Constant(0))();
+  IntColumn get isRequired =>
+      integer().named('required').withDefault(const Constant(0))();
 
   IntColumn get enabled => integer().withDefault(const Constant(1))();
 
@@ -71,8 +99,8 @@ class DailyRecords extends Table {
 
   @override
   List<Set<Column>> get uniqueKeys => [
-        {habitId, date},
-      ];
+    {habitId, date},
+  ];
 }
 
 /// 应用设置表，单行，`id` 固定为 1。
@@ -82,13 +110,16 @@ class AppSettings extends Table {
 
   BoolColumn get strictMode => boolean().withDefault(const Constant(false))();
 
-  BoolColumn get reminderEnabled => boolean().withDefault(const Constant(true))();
+  BoolColumn get reminderEnabled =>
+      boolean().withDefault(const Constant(true))();
 
   TextColumn get reminderTime => text().withDefault(const Constant('22:45'))();
 
-  BoolColumn get hideSensitiveNames => boolean().withDefault(const Constant(true))();
+  BoolColumn get hideSensitiveNames =>
+      boolean().withDefault(const Constant(true))();
 
-  BoolColumn get appLockEnabled => boolean().withDefault(const Constant(false))();
+  BoolColumn get appLockEnabled =>
+      boolean().withDefault(const Constant(false))();
 
   /// 加盐哈希，不存明文。
   TextColumn get pinHash => text().nullable()();
@@ -98,7 +129,8 @@ class AppSettings extends Table {
   /// `green` / `blue` / `pink`。
   TextColumn get theme => text().withDefault(const Constant('green'))();
 
-  BoolColumn get periodEnabled => boolean().withDefault(const Constant(false))();
+  BoolColumn get periodEnabled =>
+      boolean().withDefault(const Constant(false))();
 
   TextColumn get periodStart => text().nullable()();
 
@@ -309,8 +341,11 @@ class WorkoutTemplateSets extends Table {
 
   TextColumn get id => text()();
 
-  TextColumn get templateExerciseId => text()
-      .references(WorkoutTemplateExercises, #id, onDelete: KeyAction.cascade)();
+  TextColumn get templateExerciseId => text().references(
+    WorkoutTemplateExercises,
+    #id,
+    onDelete: KeyAction.cascade,
+  )();
 
   RealColumn get weight => real().nullable()();
 

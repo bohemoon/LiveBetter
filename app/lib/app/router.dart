@@ -10,6 +10,7 @@ import '../features/profile/settings_page.dart';
 import '../features/records/records_page.dart';
 import '../features/today/habit_detail_page.dart';
 import '../features/today/habit_history_page.dart';
+import '../features/today/habit_settings_page.dart';
 import '../features/today/today_page.dart';
 import '../features/workout/workout_editor_page.dart';
 import '../features/workout/workout_history_page.dart';
@@ -41,6 +42,20 @@ final GoRouter appRouter = GoRouter(
                   },
                   routes: [
                     GoRoute(
+                      path: 'settings',
+                      builder: (context, state) => HabitSettingsPage(
+                        habitId: state.pathParameters['id']!,
+                      ),
+                      routes: [
+                        GoRoute(
+                          path: 'edit',
+                          builder: (context, state) => HabitEditorPage(
+                            habitId: state.pathParameters['id']!,
+                          ),
+                        ),
+                      ],
+                    ),
+                    GoRoute(
                       path: 'history',
                       builder: (context, state) {
                         return HabitHistoryPage(
@@ -56,6 +71,25 @@ final GoRouter appRouter = GoRouter(
                         );
                       },
                       routes: [
+                        GoRoute(
+                          path: 'plans',
+                          builder: (context, state) => WorkoutTemplatesPage(
+                            habitId: state.pathParameters['id']!,
+                          ),
+                          routes: [
+                            GoRoute(
+                              path: 'edit',
+                              builder: (context, state) => WorkoutEditorPage(
+                                habitId: state.pathParameters['id']!,
+                                templateId:
+                                    state.uri.queryParameters['template'],
+                                newTemplate:
+                                    state.uri.queryParameters['template'] ==
+                                    null,
+                              ),
+                            ),
+                          ],
+                        ),
                         GoRoute(
                           path: 'edit',
                           builder: (context, state) {

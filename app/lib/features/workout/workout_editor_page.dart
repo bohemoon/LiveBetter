@@ -9,11 +9,11 @@ import '../../core/date_utils.dart';
 import '../../data/providers.dart';
 import '../../data/repositories/workout_repository.dart';
 import '../../domain/workout/workout_rules.dart';
-import '../../shared/widgets/app_bottom_sheet.dart';
 import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/toast.dart';
+import 'workout_project_sheet.dart';
 
-/// 训练编辑：会话模式记录一次训练，模板模式维护可复用配置。
+/// 训练编辑：会话模式记录一次训练，计划模式维护可复用配置。
 class WorkoutEditorPage extends ConsumerStatefulWidget {
   const WorkoutEditorPage({
     super.key,
@@ -232,7 +232,7 @@ class _WorkoutEditorPageState extends ConsumerState<WorkoutEditorPage> {
       return Scaffold(
         appBar: AppBar(
           titleSpacing: 0,
-          title: Text(_isTemplate ? '训练模板' : '编辑训练'),
+          title: Text(_isTemplate ? '训练计划' : '编辑训练'),
         ),
         body: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
@@ -247,7 +247,7 @@ class _WorkoutEditorPageState extends ConsumerState<WorkoutEditorPage> {
         appBar: AppBar(
           titleSpacing: 0,
           title: Text(
-            _isTemplate ? (widget.newTemplate ? '新建模板' : '编辑模板') : '编辑训练',
+            _isTemplate ? (widget.newTemplate ? '新建计划' : '编辑计划') : '编辑训练',
           ),
           actions: [
             if (!_isTemplate && widget.sessionId != null)
@@ -359,7 +359,7 @@ class _WorkoutEditorPageState extends ConsumerState<WorkoutEditorPage> {
             if (!_isTemplate && _initialStatus == 'draft')
               Text('编辑后自动保存草稿；结束后才计入训练。', style: theme.textTheme.bodySmall),
             if (_isTemplate)
-              FilledButton(onPressed: _saveTemplate, child: const Text('保存模板'))
+              FilledButton(onPressed: _saveTemplate, child: const Text('保存计划'))
             else ...[
               FilledButton(
                 onPressed: _finishing ? null : () => _finish(context),
@@ -390,21 +390,18 @@ class _WorkoutEditorPageState extends ConsumerState<WorkoutEditorPage> {
   }
 
   Future<void> _addExercise() async {
-    final draft = await AppBottomSheet.show<_ExerciseDraftResult>(
-      context: context,
-      title: '添加动作',
-      builder: (ctx) => const _AddExerciseSheet(),
-    );
-    if (draft == null) return;
+    final project = await pickWorkoutProject(context);
+    if (project == null || !mounted) return;
+    final mode = WorkoutExerciseMode.parse(project.mode);
     _edit(() {
       _exercises.add(
         _ExerciseEdit(
           uid: _nextUid(),
-          name: draft.name,
-          mode: draft.mode,
-          unit: draft.unit,
+          name: project.name,
+          mode: mode,
+          unit: project.unit,
           sets: List.generate(
-            draft.mode == WorkoutExerciseMode.cardio ? 1 : 3,
+            mode == WorkoutExerciseMode.cardio ? 1 : 3,
             (_) => _SetEdit(),
           ),
         ),
@@ -689,7 +686,7 @@ class _WorkoutEditorPageState extends ConsumerState<WorkoutEditorPage> {
 
   Future<void> _saveTemplate() async {
     if (_name.text.trim().isEmpty) {
-      Toast.show(context, '先给模板起个名字');
+      Toast.show(context, '先给计划起个名字');
       return;
     }
     await ref
@@ -702,7 +699,7 @@ class _WorkoutEditorPageState extends ConsumerState<WorkoutEditorPage> {
           ),
         );
     if (!mounted) return;
-    Toast.show(context, '模板已保存');
+    Toast.show(context, '计划已保存');
     context.pop();
   }
 }
@@ -943,117 +940,6 @@ class _SetRow extends StatelessWidget {
   }
 }
 
-class _ExerciseDraftResult {
-  const _ExerciseDraftResult({
-    required this.name,
-    required this.mode,
-    this.unit,
-  });
-
-  final String name;
-  final WorkoutExerciseMode mode;
-  final String? unit;
-}
-
-class _AddExerciseSheet extends StatefulWidget {
-  const _AddExerciseSheet();
-
-  @override
-  State<_AddExerciseSheet> createState() => _AddExerciseSheetState();
-}
-
-class _AddExerciseSheetState extends State<_AddExerciseSheet> {
-  static const _common = ['卧推', '深蹲', '硬拉', '引体向上', '俯卧撑', '跑步', '拉伸'];
-
-  final _name = TextEditingController();
-  WorkoutExerciseMode _mode = WorkoutExerciseMode.weight;
-  String _unit = 'kg';
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _name,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: '动作名称',
-            hintText: '如：卧推、跑步',
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final name in _common)
-              ActionChip(
-                label: Text(name),
-                onPressed: () => setState(() => _name.text = name),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text('记录方式', style: theme.textTheme.bodySmall),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final mode in WorkoutExerciseMode.values)
-              ChoiceChip(
-                label: Text(mode.label),
-                selected: _mode == mode,
-                onSelected: (_) => setState(() => _mode = mode),
-              ),
-          ],
-        ),
-        if (_mode == WorkoutExerciseMode.weight) ...[
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            initialValue: _unit,
-            decoration: const InputDecoration(labelText: '重量口径'),
-            items: const [
-              DropdownMenuItem(value: 'kg', child: Text('kg（未区分单只或合计）')),
-              DropdownMenuItem(value: 'kg/只', child: Text('kg/只（单只哑铃）')),
-              DropdownMenuItem(value: 'kg/合计', child: Text('kg/合计（器械或双侧总重）')),
-            ],
-            onChanged: (value) => setState(() => _unit = value ?? 'kg'),
-          ),
-        ],
-        const SizedBox(height: 16),
-        FilledButton(
-          onPressed: () {
-            final name = _name.text.trim();
-            if (name.isEmpty) {
-              Toast.show(context, '先填一个动作名称');
-              return;
-            }
-            Navigator.of(context).pop(
-              _ExerciseDraftResult(
-                name: name,
-                mode: _mode,
-                unit: _mode == WorkoutExerciseMode.weight ? _unit : null,
-              ),
-            );
-          },
-          child: const Text('添加'),
-        ),
-      ],
-    );
-  }
-}
-
 class _FinishDialog extends StatefulWidget {
   const _FinishDialog();
 
@@ -1076,7 +962,7 @@ class _FinishDialogState extends State<_FinishDialog> {
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('同时保存为模板'),
+            title: const Text('同时保存为计划'),
             subtitle: const Text('方便下次直接带入动作和组数'),
             value: _saveTemplate,
             onChanged: (value) => setState(() => _saveTemplate = value),

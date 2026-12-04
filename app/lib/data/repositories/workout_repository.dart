@@ -3,6 +3,67 @@ import '../../domain/workout/workout_rules.dart';
 
 typedef WorkoutSessionSummary = ({int exercises, int sets});
 
+/// 今日明细中的计划量与已勾选完成量；不等同于已结束的训练场次数。
+class WorkoutProjectProgress {
+  const WorkoutProjectProgress({
+    this.plannedSets = 0,
+    this.completedSets = 0,
+    this.plannedRepetitions = 0,
+    this.completedRepetitions = 0,
+  });
+  final int plannedSets,
+      completedSets,
+      plannedRepetitions,
+      completedRepetitions;
+
+  ({String planned, String completed}) labels(WorkoutExerciseMode mode) {
+    final unit = mode == WorkoutExerciseMode.cardio ? '次' : '组';
+    if (plannedSets == 0) {
+      return (
+        planned: '计划未设',
+        completed:
+            '完成${completedRepetitions > 0 ? completedRepetitions : completedSets}次',
+      );
+    }
+    if ((mode == WorkoutExerciseMode.weight ||
+            mode == WorkoutExerciseMode.reps) &&
+        plannedRepetitions > 0) {
+      return (
+        planned: '计划$plannedRepetitions次',
+        completed: '完成$completedRepetitions次',
+      );
+    }
+    return (
+      planned: '计划$plannedSets$unit',
+      completed: completedRepetitions > 0
+          ? '完成$completedRepetitions次'
+          : '完成$completedSets$unit',
+    );
+  }
+}
+
+/// 已结束训练中实际完成的一组，供训练回顾和单项表现展示。
+class WorkoutResult {
+  const WorkoutResult({
+    required this.sessionId,
+    required this.habitId,
+    required this.date,
+    required this.name,
+    required this.mode,
+    this.unit,
+    this.weight,
+    this.reps,
+    this.durationSeconds,
+    this.distanceMeters,
+  });
+  final String sessionId, habitId, date, name;
+  final WorkoutExerciseMode mode;
+  final String? unit;
+  final double? weight;
+  final int? reps, durationSeconds, distanceMeters;
+  WorkoutExerciseKey get key => workoutExerciseKey(name, mode, unit);
+}
+
 /// 训练组草稿。
 class WorkoutSetDraft {
   const WorkoutSetDraft({
@@ -151,6 +212,32 @@ class WorkoutTemplateDraft {
 
 /// 健身记录仓库：训练场次、模板、安排与模块绑定。
 abstract class WorkoutRepository {
+  /// 快捷完成一次，返回可用于撤销的简要记录 ID。
+  Future<String> incrementProjectCompletion({
+    required String habitId,
+    required String date,
+    required String projectId,
+  });
+  Future<void> undoProjectCompletion(String sessionId);
+  Stream<Map<WorkoutExerciseKey, WorkoutProjectProgress>> watchProjectProgress(
+    String habitId,
+    String date,
+  );
+  Future<String?> findProjectSession(
+    String habitId,
+    String date,
+    WorkoutExerciseKey project,
+  );
+  Stream<List<WorkoutProjectRow>> watchProjects();
+  Future<String> saveProject({
+    String? id,
+    required String name,
+    required WorkoutExerciseMode mode,
+    String? unit,
+  });
+  Future<void> deleteProject(String id);
+  Stream<List<WorkoutSessionRow>> watchAllSessions();
+  Stream<List<WorkoutResult>> watchResults();
   Stream<WorkoutBindingRow?> watchBinding();
 
   Future<WorkoutBindingRow?> binding();
